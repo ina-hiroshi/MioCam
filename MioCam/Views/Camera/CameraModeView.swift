@@ -12,13 +12,13 @@ import AVFoundation
 struct CameraModeView: View {
     @EnvironmentObject var authService: AuthenticationService
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @StateObject private var viewModel = CameraViewModel()
     @State private var hasRegistered = false
     @State private var showError = false
     @State private var cameraPermissionDenied = false
     @State private var isCameraStarted = false
     @State private var showSettings = false
-    @State private var showManualPairing = false
     @State private var shouldDismissToRoleSelection = false
     @State private var showBlackoutView = false
     @State private var allowCameraSetup = UserEngagementStore.shared.hasCompletedCameraRoleOnboarding
@@ -33,27 +33,27 @@ struct CameraModeView: View {
                 CameraPreviewView(captureService: captureService)
                     .ignoresSafeArea()
             } else {
-                Color.black
+                Color.mioPrimary
                     .ignoresSafeArea()
             }
             
-            // コンテンツオーバーレイ
-            contentOverlay
-        }
-        .navigationTitle(viewModel.deviceName.isEmpty ? String(localized: "camera") : viewModel.deviceName)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ScrollView {
+                contentOverlay
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+            }
+            .safeAreaInset(edge: .bottom) {
                 if hasRegistered || viewModel.cameraId != nil {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape.fill")
-                            .foregroundColor(.white)
+                    HStack {
+                        Spacer()
+                        settingsControl
                     }
+                    .padding(16)
                 }
             }
         }
+        .navigationTitle(viewModel.deviceName.isEmpty ? String(localized: "camera") : viewModel.deviceName)
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSettings) {
             CameraSettingsSheet(viewModel: viewModel) {
                 // カメラ停止時の処理
@@ -148,11 +148,11 @@ struct CameraModeView: View {
         VStack {
             Spacer()
             ProgressView(String(localized: "camera_preparing"))
-                .foregroundColor(.white)
+                .foregroundStyle(Color.mioTextPrimary)
                 .padding()
                 .background(
                     RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.black.opacity(0.6))
+                        .fill(Color.mioSecondaryBg)
                 )
             Spacer()
         }
@@ -165,17 +165,17 @@ struct CameraModeView: View {
             Spacer()
             
             Image(systemName: "camera.fill")
-                .font(.system(size: 48))
-                .foregroundColor(.white.opacity(0.7))
+                .font(.largeTitle)
+                .foregroundStyle(Color.mioTextPrimary)
             
             Text(String(localized: "camera_access_required"))
                 .font(.system(.title3, design: .rounded))
                 .fontWeight(.semibold)
-                .foregroundColor(.white)
+                .foregroundStyle(Color.mioTextPrimary)
             
             Text(String(localized: "camera_access_hint"))
                 .font(.system(.body))
-                .foregroundColor(.white.opacity(0.7))
+                .foregroundStyle(Color.mioTextPrimary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             
@@ -187,12 +187,13 @@ struct CameraModeView: View {
                 Text(String(localized: "open_settings"))
                     .font(.system(.body, design: .rounded))
                     .fontWeight(.semibold)
-                    .foregroundColor(.white)
+                    .foregroundStyle(Color.mioTextPrimary)
                     .padding(.horizontal, 32)
                     .padding(.vertical, 14)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(
                         RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.mioAccent)
+                            .fill(Color.mioSecondaryBg)
                     )
             }
             .padding(.top, 8)
@@ -208,18 +209,18 @@ struct CameraModeView: View {
             Spacer()
             
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 48))
-                .foregroundColor(.mioError)
+                .font(.largeTitle)
+                .foregroundStyle(Color.mioTextPrimary)
             
             Text(String(localized: "camera_registration_failed"))
                 .font(.system(.title3, design: .rounded))
                 .fontWeight(.semibold)
-                .foregroundColor(.white)
+                .foregroundStyle(Color.mioTextPrimary)
             
             if let errorMessage = viewModel.errorMessage {
                 Text(errorMessage)
                     .font(.system(.body))
-                    .foregroundColor(.white.opacity(0.7))
+                    .foregroundStyle(Color.mioTextPrimary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
@@ -232,12 +233,13 @@ struct CameraModeView: View {
                 Text(String(localized: "retry"))
                     .font(.system(.body, design: .rounded))
                     .fontWeight(.semibold)
-                    .foregroundColor(.white)
+                    .foregroundStyle(Color.mioTextPrimary)
                     .padding(.horizontal, 32)
                     .padding(.vertical, 14)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(
                         RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.mioAccent)
+                            .fill(Color.mioSecondaryBg)
                     )
             }
             .padding(.top, 8)
@@ -248,178 +250,48 @@ struct CameraModeView: View {
     
     // MARK: - カメラ情報オーバーレイ（QRコード付き）
     
-    private var cameraInfoOverlay: some View {
-        VStack(spacing: 0) {
-            LinearGradient(
-                colors: [Color.black.opacity(0.7), Color.clear],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 120)
-            
-            Spacer()
-            qrOverlayCard
-            Spacer()
-            
-            LinearGradient(
-                colors: [Color.clear, Color.black.opacity(0.7)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 100)
-        }
-    }
-    
-    private var qrOverlayCard: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 8) {
-                    Circle()
-                        .fill(viewModel.isOnline ? Color.mioSuccess : Color.mioError)
-                        .frame(width: 10, height: 10)
-                    Text(viewModel.isOnline ? String(localized: "online") : String(localized: "offline"))
-                        .font(.system(.subheadline))
-                        .foregroundColor(.white)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(
-                    Capsule()
-                        .fill(Color.black.opacity(0.5))
-                )
-            
-            if let cameraId = viewModel.cameraId, let pairingCode = viewModel.pairingCode {
-                    if showManualPairing {
-                        // 手動ペアリング情報表示
-                        VStack(spacing: 16) {
-                            Text(String(localized: "pairing_alternative"))
-                                .font(.system(.subheadline))
-                                .foregroundColor(.white.opacity(0.9))
-                                .multilineTextAlignment(.center)
-                            
-                            VStack(spacing: 12) {
-                                VStack(spacing: 4) {
-                                    Text(String(localized: "camera_id"))
-                                        .font(.system(.caption))
-                                        .foregroundColor(.white.opacity(0.7))
-                                    Text(cameraId)
-                                        .font(.system(.title2, design: .monospaced))
-                                        .fontWeight(.bold)
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 10)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .fill(Color.mioAccent.opacity(0.8))
-                                        )
-                                        .onTapGesture {
-                                            UIPasteboard.general.string = cameraId
-                                        }
-                                    Text(String(localized: "tap_to_copy"))
-                                        .font(.system(.caption2))
-                                        .foregroundColor(.white.opacity(0.5))
-                                }
-                                
-                                VStack(spacing: 4) {
-                                    Text(String(localized: "pairing_code"))
-                                        .font(.system(.caption))
-                                        .foregroundColor(.white.opacity(0.7))
-                                    Text(QRCodeGenerator.formatPairingCode(pairingCode))
-                                        .font(.system(.title2, design: .monospaced))
-                                        .fontWeight(.bold)
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 10)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .fill(Color.mioAccent.opacity(0.8))
-                                        )
-                                        .onTapGesture {
-                                            UIPasteboard.general.string = pairingCode
-                                        }
-                                    Text(String(localized: "tap_to_copy"))
-                                        .font(.system(.caption2))
-                                        .foregroundColor(.white.opacity(0.5))
-                                }
-                            }
-                            
-                            Button {
-                                showManualPairing = false
-                            } label: {
-                                Text(String(localized: "back_to_qr"))
-                                    .font(.system(.subheadline, design: .rounded))
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 10)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .fill(Color.white.opacity(0.2))
-                                    )
-                            }
-                            .padding(.top, 8)
-                        }
-                    } else {
-                        // QRコード表示
-                        VStack(spacing: 12) {
-                            Text(String(localized: "qr_instruction"))
-                                .font(.system(.subheadline))
-                                .foregroundColor(.white.opacity(0.9))
-                                .multilineTextAlignment(.center)
-                            
-                            if let qrImage = QRCodeGenerator.generateQRCode(cameraId: cameraId, pairingCode: pairingCode) {
-                                Image(uiImage: qrImage)
-                                    .interpolation(.none)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 180, height: 180)
-                                    .padding(12)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 16)
-                                            .fill(Color.white)
-                                    )
-                                    .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
-                            }
-                            
-                            Button {
-                                showManualPairing = true
-                            } label: {
-                                Text(String(localized: "pairing_alternative"))
-                                    .font(.system(.subheadline, design: .rounded))
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 10)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .fill(Color.white.opacity(0.2))
-                                    )
-                            }
-                            .padding(.top, 8)
-                        }
-                    }
-                }
-
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(Color.mioAccent)
-                    .frame(width: 8, height: 8)
-                    .opacity(0.7)
-                    .animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true), value: true)
-
-                Text(String(localized: "waiting_for_monitors"))
-                    .font(.system(.footnote))
-                    .foregroundColor(.white.opacity(0.8))
+    @ViewBuilder
+    private var settingsControl: some View {
+        if reduceTransparency {
+            settingsButton.background(Color.mioSecondaryBg, in: Circle())
+        } else if #available(iOS 26.0, *) {
+            GlassEffectContainer {
+                settingsButton.buttonStyle(.glass)
             }
-            .padding(.top, 16)
+        } else {
+            settingsButton.mioGlass(in: Circle())
         }
-        .padding(24)
-        .background(
-            RoundedRectangle(cornerRadius: 24)
-                .fill(Color.black.opacity(0.7))
-        )
-        .padding(.horizontal, 24)
     }
-    
+
+    private var settingsButton: some View {
+        Button {
+            showSettings = true
+        } label: {
+            Image(systemName: "gearshape")
+                .font(.title3)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .foregroundStyle(Color.mioTextPrimary)
+        .accessibilityLabel(String(localized: "camera_settings", table: "Camera"))
+    }
+
+    private var cameraInfoOverlay: some View {
+        VStack(spacing: 16) {
+            Label(
+                viewModel.isOnline ? String(localized: "online") : String(localized: "offline"),
+                systemImage: viewModel.isOnline ? "checkmark.circle" : "xmark.circle"
+            )
+            if let cameraId = viewModel.cameraId, let pairingCode = viewModel.pairingCode {
+                CameraPairingContent(cameraId: cameraId, pairingCode: pairingCode)
+            }
+            Text(String(localized: "waiting_for_monitors"))
+                .font(.footnote)
+        }
+        .foregroundStyle(Color.mioTextPrimary)
+        .padding(16)
+        .background(Color.mioSecondaryBg, in: RoundedRectangle(cornerRadius: 16))
+    }
+
     // MARK: - Setup
     
     private func setupCamera() async {
@@ -483,5 +355,59 @@ struct CameraModeView: View {
     NavigationStack {
         CameraModeView()
             .environmentObject(AuthenticationService.shared)
+    }
+}
+
+
+struct CameraPairingContent: View {
+    let cameraId: String
+    let pairingCode: String
+    @State private var showManualPairing = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            if showManualPairing {
+                copyButton(String(localized: "camera_id"), value: cameraId, display: cameraId)
+                copyButton(
+                    String(localized: "pairing_code"),
+                    value: pairingCode,
+                    display: QRCodeGenerator.formatPairingCode(pairingCode)
+                )
+            } else {
+                Text(String(localized: "qr_instruction"))
+                if let image = QRCodeGenerator.generateQRCode(cameraId: cameraId, pairingCode: pairingCode) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 220)
+                        .padding(12)
+                        .background(Color.mioSecondaryBg.environment(\.colorScheme, .light))
+                        .accessibilityLabel(String(localized: "qr_code_title"))
+                }
+            }
+            Button {
+                showManualPairing.toggle()
+            } label: {
+                Text(showManualPairing ? String(localized: "back_to_qr") : String(localized: "pairing_alternative"))
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(Color.mioTextPrimary)
+        .tint(.mioTextPrimary)
+    }
+
+    private func copyButton(_ title: String, value: String, display: String) -> some View {
+        Button {
+            UIPasteboard.general.string = value
+        } label: {
+            VStack(spacing: 4) {
+                Text(title).font(.subheadline)
+                Text(display).font(.system(.title3, design: .monospaced)).bold()
+                Text(String(localized: "tap_to_copy")).font(.caption)
+            }
+            .frame(minWidth: 44, minHeight: 44)
+        }
     }
 }

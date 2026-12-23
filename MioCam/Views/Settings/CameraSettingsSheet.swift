@@ -12,6 +12,7 @@ struct CameraSettingsSheet: View {
     @EnvironmentObject var authService: AuthenticationService
     @ObservedObject var viewModel: CameraViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     
     let onStopCamera: () -> Void
     
@@ -19,63 +20,91 @@ struct CameraSettingsSheet: View {
     @State private var showRegeneratePairingCodeAlert = false
     @State private var showStopCameraAlert = false
     @State private var showNameUpdateError = false
-    @State private var showManualPairing = false
+    @State private var pairedCountLoaded = false
     @State private var cameraName: String = ""
     
     var body: some View {
         NavigationStack {
             List {
-                // QRコード再表示
                 Section {
                     Button {
                         showQRCode = true
                     } label: {
-                        HStack {
-                            Image(systemName: "qrcode")
-                                .foregroundColor(.mioAccent)
-                                .frame(width: 24)
-                            Text(String(localized: "show_qr_code"))
-                                .foregroundColor(.mioTextPrimary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.mioTextSecondary)
-                        }
+                        disclosure(String(localized: "show_qr", table: "Camera"))
                     }
-                    
+                    .disabled(viewModel.pairingCode == nil)
+
+                    NavigationLink {
+                        PairedMonitorsView(viewModel: viewModel) { showQRCode = true }
+                    } label: {
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                Text(String(localized: "people", table: "Camera")).fixedSize()
+                                Spacer()
+                                peopleCount.fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(localized: "people", table: "Camera"))
+                                peopleCount
+                            }
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .disabled(viewModel.cameraId == nil)
+
                     Button {
                         showRegeneratePairingCodeAlert = true
                     } label: {
-                        HStack {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .foregroundColor(.mioAccent)
-                                .frame(width: 24)
-                            Text(String(localized: "regenerate_pairing_code"))
-                                .foregroundColor(.mioTextPrimary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.mioTextSecondary)
-                        }
-                    }
-                }
-                
-                // 接続中モニター
-                Section {
-                    NavigationLink(String(localized: "paired_monitors_title")) {
-                        PairedMonitorsView(viewModel: viewModel)
+                        disclosure(String(localized: "regenerate_code", table: "Camera"))
                     }
                     .disabled(viewModel.cameraId == nil)
+                }
+
+                Section {
+                    NavigationLink {
+                        cameraNameEditor
+                    } label: {
+                        infoRow(String(localized: "camera_name"), viewModel.deviceName)
+                            .frame(minHeight: 44)
+                    }
+                    .disabled(viewModel.cameraId == nil)
+                }
+
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        alertToggle(String(localized: "sound_alerts", table: "Camera"), isOn: Binding(
+                            get: { viewModel.soundAlertsEnabled },
+                            set: { enabled in Task { await viewModel.setSoundAlerts(enabled) } }
+                        ))
+
+                        Text(String(localized: "sound_privacy", table: "Camera"))
+                            .font(.subheadline)
+                    }
+
+                    alertToggle(String(localized: "battery_alerts", table: "Camera"), isOn: Binding(
+                        get: { viewModel.batteryAlertsEnabled },
+                        set: { enabled in Task { await viewModel.setBatteryAlerts(enabled) } }
+                    ))
+                }
+                .disabled(viewModel.cameraId == nil)
+
+                Section {
+                    Button(role: .destructive) {
+                        showStopCameraAlert = true
+                    } label: {
+                        Text(String(localized: "stop_camera", table: "Camera"))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
                 }
 
                 Section(header: Text(String(localized: "connected_monitors"))) {
                     if viewModel.connectedMonitors.isEmpty {
                         HStack {
                             Image(systemName: "eye.slash")
-                                .foregroundColor(.mioTextSecondary)
+                                .foregroundStyle(Color.mioTextPrimary)
                                 .frame(width: 24)
                             Text(String(localized: "no_connected_monitors"))
-                                .foregroundColor(.mioTextSecondary)
+                                .foregroundStyle(Color.mioTextPrimary)
                         }
                     } else {
                         // ユーザー単位でグループ化（同じuserIdのモニターをまとめる）
@@ -87,29 +116,22 @@ struct CameraSettingsSheet: View {
                                 let isAudioEnabled = viewModel.connectedMonitors.first(where: { $0.monitorUserId == userId })?.isAudioEnabled ?? false
                                 
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Image(systemName: isAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                                            .foregroundColor(isAudioEnabled ? .mioAccent : .mioTextSecondary)
-                                            .frame(width: 24)
-                                        
-                                        Text(firstMonitor.displayName)
-                                            .foregroundColor(.mioTextPrimary)
-                                        
-                                        Spacer()
-                                        
-                                        Toggle("", isOn: Binding(
-                                            get: { isAudioEnabled },
-                                            set: { enabled in
-                                                viewModel.toggleAudioForUser(userId: userId, enabled: enabled)
-                                            }
-                                        ))
+                                    Toggle(isOn: Binding(
+                                        get: { isAudioEnabled },
+                                        set: { viewModel.toggleAudioForUser(userId: userId, enabled: $0) }
+                                    )) {
+                                        Label(
+                                            firstMonitor.displayName,
+                                            systemImage: isAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
+                                        )
                                     }
-                                    
+                                    .frame(minHeight: 44)
+
                                     // デバイス名を表示（複数ある場合は全て表示）
                                     ForEach(monitors, id: \.id) { monitor in
                                         Text(monitor.deviceName)
                                             .font(.system(.caption))
-                                            .foregroundColor(.mioTextSecondary)
+                                            .foregroundStyle(Color.mioTextPrimary)
                                             .padding(.leading, 28)
                                     }
                                 }
@@ -119,60 +141,31 @@ struct CameraSettingsSheet: View {
                     }
                 }
                 
-                // カメラ名
-                Section(header: Text(String(localized: "camera_name"))) {
-                    TextField(String(localized: "camera_name_placeholder"), text: $cameraName)
-                        .onAppear {
-                            cameraName = viewModel.deviceName
-                        }
-                        .onSubmit {
-                            guard !cameraName.isEmpty else { return }
-                            guard viewModel.cameraId != nil else {
-                                showNameUpdateError = true
-                                return
-                            }
-                            Task {
-                                await viewModel.updateDeviceName(cameraName)
-                            }
-                        }
-                        .disabled(viewModel.cameraId == nil)
-                }
-                
-                // カメラ停止
                 Section {
-                    Button(role: .destructive) {
-                        showStopCameraAlert = true
-                    } label: {
-                        HStack {
-                            Spacer()
-                            Text(String(localized: "stop_camera"))
-                                .fontWeight(.semibold)
-                            Spacer()
-                        }
-                    }
-                }
-                
-                // アカウント情報
-                Section {
-                    HStack {
-                        Text(String(localized: "account"))
-                            .foregroundColor(.mioTextSecondary)
-                        Spacer()
-                        Text(authService.currentUser?.displayName ?? String(localized: "anonymous_user"))
-                            .foregroundColor(.mioTextSecondary)
-                    }
-                    
-                    HStack {
-                        Text(String(localized: "version"))
-                            .foregroundColor(.mioTextSecondary)
-                        Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")
-                            .foregroundColor(.mioTextSecondary)
-                    }
+                    infoRow(
+                        String(localized: "account"),
+                        authService.currentUser?.displayName ?? String(localized: "anonymous_user")
+                    )
+                    infoRow(
+                        String(localized: "version"),
+                        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+                    )
                 }
             }
-            .navigationTitle(String(localized: "camera_settings_title"))
-            .navigationBarTitleDisplayMode(.inline)
+            .foregroundStyle(Color.mioTextPrimary)
+            .scrollContentBackground(.hidden)
+            .background(Color.mioPrimary)
+            .navigationTitle(String(localized: "camera_settings", table: "Camera"))
+            .task(id: viewModel.cameraId) {
+                pairedCountLoaded = false
+                guard viewModel.cameraId != nil else { return }
+                do {
+                    try await viewModel.loadPairedMonitors()
+                    if !Task.isCancelled { pairedCountLoaded = true }
+                } catch {
+                    pairedCountLoaded = false
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "done")) {
@@ -184,7 +177,7 @@ struct CameraSettingsSheet: View {
         .sheet(isPresented: $showQRCode) {
             qrCodeSheet
         }
-        .alert(String(localized: "regenerate_pairing_code"), isPresented: $showRegeneratePairingCodeAlert) {
+        .confirmationDialog(String(localized: "regenerate_code", table: "Camera"), isPresented: $showRegeneratePairingCodeAlert, titleVisibility: .visible) {
             Button(String(localized: "regenerate"), role: .destructive) {
                 Task {
                     await viewModel.regeneratePairingCode()
@@ -198,7 +191,7 @@ struct CameraSettingsSheet: View {
                 Text(String(localized: "regenerate_pairing_alert_detail"))
             }
         }
-        .alert(String(localized: "stop_camera"), isPresented: $showStopCameraAlert) {
+        .confirmationDialog(String(localized: "stop_camera", table: "Camera"), isPresented: $showStopCameraAlert, titleVisibility: .visible) {
             Button(String(localized: "stop"), role: .destructive) {
                 dismiss()
                 onStopCamera()
@@ -216,113 +209,96 @@ struct CameraSettingsSheet: View {
         }
     }
     
-    // MARK: - QRコード表示シート
-    
+    private var cameraNameEditor: some View {
+        Form {
+            TextField(String(localized: "camera_name_placeholder"), text: $cameraName)
+                .frame(minHeight: 44)
+                .onSubmit(saveCameraName)
+            Button(action: saveCameraName) {
+                Text(String(localized: "done")).frame(minWidth: 44, minHeight: 44)
+            }
+            .disabled(cameraName.isEmpty)
+        }
+        .navigationTitle(String(localized: "camera_name"))
+        .onAppear { cameraName = viewModel.deviceName }
+    }
+
+    private func saveCameraName() {
+        guard !cameraName.isEmpty else { return }
+        guard viewModel.cameraId != nil else {
+            showNameUpdateError = true
+            return
+        }
+        let name = cameraName
+        Task { await viewModel.updateDeviceName(name) }
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(title).fixedSize()
+                Spacer(minLength: 12)
+                Text(value).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                Text(value).font(.subheadline)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func alertToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).accessibilityHidden(true)
+                Toggle(title, isOn: isOn)
+                    .labelsHidden()
+                    .accessibilityLabel(title)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+        } else {
+            Toggle(title, isOn: isOn).frame(minHeight: 44)
+        }
+    }
+
+    @ViewBuilder
+    private var peopleCount: some View {
+        if pairedCountLoaded {
+            Text(String(format: String(localized: "people_count", table: "Camera"), viewModel.pairedMonitors.count))
+                .font(.subheadline)
+        }
+    }
+
+    private func disclosure(_ title: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(Color.mioTextPrimary)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
     private var qrCodeSheet: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                Spacer()
-                
+            ScrollView {
                 if let cameraId = viewModel.cameraId, let pairingCode = viewModel.pairingCode {
-                    if showManualPairing {
-                        // 手動ペアリング情報表示
-                        VStack(spacing: 20) {
-                            Text(String(localized: "pairing_alternative"))
-                                .font(.system(.body))
-                                .foregroundColor(.mioTextSecondary)
-                                .multilineTextAlignment(.center)
-                            
-                            VStack(spacing: 16) {
-                                VStack(spacing: 4) {
-                                    Text(String(localized: "camera_id"))
-                                        .font(.system(.caption))
-                                        .foregroundColor(.mioTextSecondary)
-                                    
-                                    Text(cameraId)
-                                        .font(.system(.title2, design: .monospaced))
-                                        .fontWeight(.bold)
-                                        .foregroundColor(.mioAccent)
-                                        .onTapGesture {
-                                            UIPasteboard.general.string = cameraId
-                                        }
-                                    
-                                    Text(String(localized: "tap_to_copy"))
-                                        .font(.system(.caption2))
-                                        .foregroundColor(.mioTextSecondary.opacity(0.7))
-                                }
-                                
-                                VStack(spacing: 4) {
-                                    Text(String(localized: "pairing_code"))
-                                        .font(.system(.caption))
-                                        .foregroundColor(.mioTextSecondary)
-                                    
-                                    Text(QRCodeGenerator.formatPairingCode(pairingCode))
-                                        .font(.system(.title2, design: .monospaced))
-                                        .fontWeight(.bold)
-                                        .foregroundColor(.mioAccent)
-                                        .onTapGesture {
-                                            UIPasteboard.general.string = pairingCode
-                                        }
-                                    
-                                    Text(String(localized: "tap_to_copy"))
-                                        .font(.system(.caption2))
-                                        .foregroundColor(.mioTextSecondary.opacity(0.7))
-                                }
-                            }
-                            
-                            Button {
-                                showManualPairing = false
-                            } label: {
-                                Text(String(localized: "back_to_qr"))
-                                    .font(.system(.body, design: .rounded))
-                                    .fontWeight(.medium)
-                                    .foregroundColor(.mioAccent)
-                            }
-                        }
-                    } else {
-                        // QRコード表示
-                        Text(String(localized: "qr_instruction"))
-                            .font(.system(.body))
-                            .foregroundColor(.mioTextSecondary)
-                            .multilineTextAlignment(.center)
-                        
-                        if let qrImage = QRCodeGenerator.generateQRCode(cameraId: cameraId, pairingCode: pairingCode) {
-                            Image(uiImage: qrImage)
-                                .interpolation(.none)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 220, height: 220)
-                                .padding(16)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 16)
-                                        .fill(Color.white)
-                                )
-                                .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
-                        }
-                        
-                        Button {
-                            showManualPairing = true
-                        } label: {
-                            Text(String(localized: "pairing_alternative"))
-                                .font(.system(.body, design: .rounded))
-                                .fontWeight(.medium)
-                                .foregroundColor(.mioAccent)
-                        }
-                        .padding(.top, 8)
-                    }
+                    CameraPairingContent(cameraId: cameraId, pairingCode: pairingCode)
+                        .frame(maxWidth: .infinity)
+                        .padding(16)
                 }
-                
-                Spacer()
             }
-            .padding()
             .background(Color.mioPrimary.ignoresSafeArea())
             .navigationTitle(String(localized: "qr_code_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "close")) {
-                        showQRCode = false
-                    }
+                    Button(String(localized: "close")) { showQRCode = false }
                 }
             }
         }

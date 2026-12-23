@@ -12,7 +12,7 @@ import UIKit
 struct BlackoutView: View {
     @EnvironmentObject var authService: AuthenticationService
     @ObservedObject var viewModel: CameraViewModel
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     
     /// カメラ停止時のコールバック（CameraModeViewで処理）
     var onStopCamera: (() -> Void)?
@@ -28,60 +28,52 @@ struct BlackoutView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                // 純黒背景
-                Color.black
+                Color.mioPrimary
+                    .environment(\.colorScheme, .dark)
                     .ignoresSafeArea()
-                
-                if showSettingsIcon {
-                    // アイコン以外をタップでアイコンを非表示
+
+                if !showSettingsIcon && !voiceOverEnabled {
                     Color.clear
                         .contentShape(Rectangle())
-                        .onTapGesture {
-                            showSettingsIcon = false
-                        }
-                    
-                    // 設定アイコン（タップで設定を開く）
+                        .onTapGesture { showSettingsIcon = true }
+                        .accessibilityHidden(true)
+                }
+
+                if showSettingsIcon || voiceOverEnabled {
                     Button {
                         showSettings = true
                     } label: {
-                        Image(systemName: "gearshape.fill")
-                            .font(.system(size: 44))
-                            .foregroundColor(.white.opacity(0.5))
+                        Image(systemName: "gearshape")
+                            .font(.largeTitle)
+                            .foregroundStyle(Color.mioTextPrimary)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "camera_settings", table: "Camera"))
+                    .environment(\.colorScheme, .dark)
                 }
             }
-            .navigationTitle(viewModel.deviceName.isEmpty ? String(localized: "camera") : viewModel.deviceName)
-            .navigationBarTitleDisplayMode(.inline)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if !showSettingsIcon {
-                    showSettingsIcon = true
+            .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: showSettingsIcon) { isVisible in
+                if isVisible {
+                    scheduleIconAutoHide()
+                } else {
+                    hideIconTask?.cancel()
+                    hideIconTask = nil
                 }
+                updateBrightness()
             }
-        .onChange(of: showSettingsIcon) { isVisible in
-            if isVisible {
-                scheduleIconAutoHide()
-            } else {
+            .onChange(of: showSettings) { _ in updateBrightness() }
+            .onChange(of: voiceOverEnabled) { _ in updateBrightness() }
+            .onAppear { enterBlackoutMode() }
+            .onDisappear {
                 hideIconTask?.cancel()
-                hideIconTask = nil
+                exitBlackoutMode()
             }
-        }
-        .onAppear {
-            enterBlackoutMode()
-        }
-        .onDisappear {
-            hideIconTask?.cancel()
-            exitBlackoutMode()
-        }
-        .sheet(isPresented: $showSettings) {
-            CameraSettingsSheet(viewModel: viewModel) {
-                // カメラ停止時の処理
-                // CameraModeViewのコールバックを呼ぶ（shouldDismissToRoleSelection等を設定）
-                onStopCamera?()
+            .sheet(isPresented: $showSettings) {
+                CameraSettingsSheet(viewModel: viewModel) { onStopCamera?() }
+                    .environmentObject(authService)
             }
-            .environmentObject(authService)
-        }
         }
     }
     
@@ -108,7 +100,7 @@ struct BlackoutView: View {
         originalBrightness = UIScreen.main.brightness
         
         // 画面輝度を最小化
-        UIScreen.main.brightness = 0.0
+        updateBrightness()
         
         // アイドルタイマーを無効化（画面が自動でオフにならないようにする）
         UIApplication.shared.isIdleTimerDisabled = true
@@ -119,6 +111,10 @@ struct BlackoutView: View {
         }
     }
     
+    private func updateBrightness() {
+        UIScreen.main.brightness = showSettings || showSettingsIcon || voiceOverEnabled ? originalBrightness : 0
+    }
+
     private func exitBlackoutMode() {
         // 画面輝度を元に戻す
         UIScreen.main.brightness = originalBrightness

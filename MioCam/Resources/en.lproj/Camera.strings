@@ -1,0 +1,13 @@
+"camera_settings" = "Camera settings";
+"show_qr" = "Show QR code";
+"people" = "People with access";
+"people_count" = "%ld";
+"regenerate_code" = "Regenerate pairing code";
+"sound_alerts" = "Notify me about crying and pet sounds";
+"sound_privacy" = "Audio is analyzed on this device and is never saved.";
+"battery_alerts" = "Notify me when the battery is low";
+"stop_camera" = "Stop camera";
+"add_person" = "Show QR code to add someone";
+"revoke" = "Revoke";
+"paired_on" = "Paired on %@";
+"revoke_person" = "Revoke access for %@";

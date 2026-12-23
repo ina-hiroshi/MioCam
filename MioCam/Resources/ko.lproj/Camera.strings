@@ -1,0 +1,13 @@
+"camera_settings" = "카메라 설정";
+"show_qr" = "QR 코드 표시";
+"people" = "시청할 수 있는 사람";
+"people_count" = "%ld명";
+"regenerate_code" = "페어링 코드 다시 생성";
+"sound_alerts" = "울음소리와 반려동물 소리 알림";
+"sound_privacy" = "소리는 이 기기에서만 분석하며 저장하지 않습니다.";
+"battery_alerts" = "배터리 부족 알림";
+"stop_camera" = "카메라 중지";
+"add_person" = "QR 코드를 표시하여 사람 추가";
+"revoke" = "취소";
+"paired_on" = "%@에 페어링됨";
+"revoke_person" = "%@님의 시청 권한 취소";

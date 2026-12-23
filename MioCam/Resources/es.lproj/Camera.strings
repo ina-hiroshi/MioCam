@@ -1,0 +1,13 @@
+"camera_settings" = "Ajustes de la cámara";
+"show_qr" = "Mostrar código QR";
+"people" = "Personas con acceso";
+"people_count" = "%ld";
+"regenerate_code" = "Generar un nuevo código de enlace";
+"sound_alerts" = "Avisar si se detectan llantos o sonidos de mascotas";
+"sound_privacy" = "El audio se analiza en este dispositivo y nunca se guarda.";
+"battery_alerts" = "Avisar si queda poca batería";
+"stop_camera" = "Detener la cámara";
+"add_person" = "Mostrar el código QR para añadir a alguien";
+"revoke" = "Revocar";
+"paired_on" = "Vinculación del %@";
+"revoke_person" = "Revocar el acceso de %@";

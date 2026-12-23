@@ -1,0 +1,13 @@
+"camera_settings" = "カメラの設定";
+"show_qr" = "QRコードを表示";
+"people" = "見られる人";
+"people_count" = "%ld人";
+"regenerate_code" = "ペアリングコードを再生成";
+"sound_alerts" = "泣き声・鳴き声を知らせる";
+"sound_privacy" = "音はこの端末の中だけで判定し、保存しません";
+"battery_alerts" = "電池低下を知らせる";
+"stop_camera" = "カメラを停止する";
+"add_person" = "QRコードを表示して人を追加";
+"revoke" = "取り消す";
+"paired_on" = "%@にペアリング";
+"revoke_person" = "%@さんのアクセスを取り消す";

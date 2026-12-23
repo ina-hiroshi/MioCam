@@ -2,6 +2,8 @@ import SwiftUI
 
 struct PairedMonitorsView: View {
     @ObservedObject var viewModel: CameraViewModel
+    var onShowQRCode: (() -> Void)? = nil
+
     @State private var isLoading = true
     @State private var loadFailed = false
     @State private var revokeError: String?
@@ -11,28 +13,31 @@ struct PairedMonitorsView: View {
 
     var body: some View {
         List {
-            if isLoading {
-                ProgressView()
-            } else if loadFailed {
-                Text(String(localized: "paired_monitors_load_failed"))
-                Button(String(localized: "retry")) { Task { await load() } }
-            } else if viewModel.pairedMonitors.isEmpty {
-                Text(String(localized: "paired_monitors_empty"))
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(viewModel.pairedMonitors) { monitor in
-                    row(for: monitor)
+            Section {
+                people
+            }
+            if let onShowQRCode {
+                Section {
+                    Button(action: onShowQRCode) {
+                        Label(String(localized: "add_person", table: "Camera"), systemImage: "qrcode")
+                            .frame(minHeight: 44)
+                    }
+                    .disabled(viewModel.pairingCode == nil)
                 }
             }
         }
-        .navigationTitle(String(localized: "paired_monitors_title"))
+        .foregroundStyle(Color.mioTextPrimary)
+        .scrollContentBackground(.hidden)
+        .background(Color.mioPrimary)
+        .navigationTitle(String(localized: "people", table: "Camera"))
         .task { await load() }
-        .alert(
+        .confirmationDialog(
             String(format: String(localized: "paired_monitors_revoke_title"), name(for: pendingMonitor)),
             isPresented: $showConfirmation,
+            titleVisibility: .visible,
             presenting: pendingMonitor
         ) { monitor in
-            Button(String(localized: "paired_monitors_revoke"), role: .destructive) {
+            Button(String(localized: "revoke", table: "Camera"), role: .destructive) {
                 Task { await revoke(monitor) }
             }
             Button(String(localized: "cancel"), role: .cancel) {}
@@ -49,45 +54,76 @@ struct PairedMonitorsView: View {
         }
     }
 
-    private func row(for monitor: PairedMonitor) -> some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text(name(for: monitor))
-                    .font(.body)
-                if viewModel.connectedMonitors.contains(where: { $0.monitorUserId == monitor.id }) {
-                    Text(String(localized: "paired_monitors_connected"))
-                        .font(.subheadline)
-                        .foregroundStyle(Color.mioSuccess)
-                }
-                if let date = monitor.pairedAt {
-                    Text(date, style: .date)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+    @ViewBuilder
+    private var people: some View {
+        if isLoading {
+            ProgressView()
+        } else if loadFailed {
+            Text(String(localized: "paired_monitors_load_failed"))
+            Button {
+                Task { await load() }
+            } label: {
+                Text(String(localized: "retry")).frame(minWidth: 44, minHeight: 44)
             }
-            Spacer()
-            if revokingId == monitor.id {
-                ProgressView()
-            } else {
-                Button(role: .destructive) {
-                    confirm(monitor)
-                } label: {
-                    Text(String(localized: "paired_monitors_revoke"))
-                        .font(.body)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .disabled(revokingId != nil)
+        } else if viewModel.pairedMonitors.isEmpty {
+            Text(String(localized: "paired_monitors_empty"))
+        } else {
+            ForEach(viewModel.pairedMonitors) { monitor in
+                row(for: monitor)
             }
         }
+    }
+
+    private func row(for monitor: PairedMonitor) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                details(for: monitor).fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 12)
+                revokeButton(for: monitor).fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                details(for: monitor)
+                revokeButton(for: monitor)
+            }
+        }
+        .padding(.vertical, 4)
         .swipeActions(allowsFullSwipe: false) {
-            Button {
+            Button(role: .destructive) {
                 confirm(monitor)
             } label: {
-                Text(String(localized: "paired_monitors_revoke"))
+                Text(String(localized: "revoke", table: "Camera"))
             }
-            .tint(.red)
+            .disabled(revokingId != nil)
+        }
+    }
+
+    private func details(for monitor: PairedMonitor) -> some View {
+        let devices = viewModel.connectedMonitors.filter { $0.monitorUserId == monitor.id }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(name(for: monitor)).font(.body.weight(.semibold))
+            if !devices.isEmpty {
+                Text(([String(localized: "paired_monitors_connected")] + devices.map(\.deviceName)).joined(separator: " · "))
+                    .font(.subheadline)
+            } else if let date = monitor.pairedAt {
+                Text(String(format: String(localized: "paired_on", table: "Camera"), date.formatted(.dateTime.month().day())))
+                    .font(.subheadline)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func revokeButton(for monitor: PairedMonitor) -> some View {
+        if revokingId == monitor.id {
+            ProgressView()
+        } else {
+            Button(role: .destructive) {
+                confirm(monitor)
+            } label: {
+                Text(String(localized: "revoke", table: "Camera"))
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(String(format: String(localized: "revoke_person", table: "Camera"), name(for: monitor)))
             .disabled(revokingId != nil)
         }
     }
