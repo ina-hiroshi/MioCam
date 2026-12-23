@@ -1,11 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function hasActiveLink(cameraId) {
+      let linkId = request.auth.uid + '_' + cameraId;
+      let link = get(/databases/$(database)/documents/monitorLinks/$(linkId));
+      return link.data.isActive == true &&
+        link.data.monitorUserId == request.auth.uid &&
+        link.data.cameraId == cameraId;
+    }
+
+    function ownsCamera(cameraId) {
+      return request.auth.uid ==
+        get(/databases/$(database)/documents/cameras/$(cameraId)).data.ownerUserId;
+    }
+
+    function canAccessCare(cameraId) {
+      return request.auth != null &&
+        (ownsCamera(cameraId) || hasActiveLink(cameraId));
+    }
+
     // ユーザー情報
     match /users/{userId} {
       // 自分のユーザードキュメントのみ読み書き可能（他ユーザー名は session.displayName で十分）
       allow read, write: if request.auth != null && request.auth.uid == userId;
       
+      match /devices/{deviceId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
       match /subscription/{document=**} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
@@ -16,18 +38,43 @@ service cloud.firestore {
     match /cameras/{cameraId} {
       allow read: if request.auth != null &&
         (resource.data.ownerUserId == request.auth.uid ||
-         (exists(path('/databases/' + database + '/documents/monitorLinks/' + request.auth.uid + '_' + cameraId)) &&
-          get(path('/databases/' + database + '/documents/monitorLinks/' + request.auth.uid + '_' + cameraId)).data.isActive == true));
+         hasActiveLink(cameraId));
       allow write: if request.auth != null && 
         (resource == null && request.resource.data.ownerUserId == request.auth.uid ||
          resource != null && resource.data.ownerUserId == request.auth.uid);
       
+      match /events/{eventId} {
+        allow read: if canAccessCare(cameraId);
+        allow create: if request.auth != null && ownsCamera(cameraId) &&
+          request.resource.data.keys().hasOnly(['kind', 'occurredAt', 'createdAt']) &&
+          request.resource.data.kind in ['cry', 'bark', 'meow'] &&
+          request.resource.data.occurredAt is timestamp &&
+          request.resource.data.createdAt is timestamp &&
+          request.resource.data.createdAt == request.time;
+        allow delete: if request.auth != null && ownsCamera(cameraId);
+      }
+
+      match /controls/current {
+        function validControl() {
+          let data = request.resource.data;
+          let keys = ['facing', 'torch', 'soundscape', 'volume', 'requestedBy', 'requestedAt'];
+          return data.keys().hasOnly(keys) && data.keys().hasAll(keys) &&
+            data.facing in ['back', 'front'] && data.torch is bool &&
+            data.soundscape in ['lullaby', 'whiteNoise', null] &&
+            data.volume is number && data.volume >= 0 && data.volume <= 1 &&
+            data.requestedBy == request.auth.uid &&
+            data.requestedAt is timestamp && data.requestedAt == request.time;
+        }
+        allow read: if canAccessCare(cameraId);
+        allow create, update: if canAccessCare(cameraId) && validControl();
+        allow delete: if request.auth != null && ownsCamera(cameraId);
+      }
+
       // セッション（シグナリング）
       match /sessions/{sessionId} {
         allow create: if request.auth != null && 
           request.resource.data.monitorUserId == request.auth.uid &&
-          exists(path('/databases/' + database + '/documents/monitorLinks/' + request.auth.uid + '_' + cameraId)) &&
-          get(path('/databases/' + database + '/documents/monitorLinks/' + request.auth.uid + '_' + cameraId)).data.isActive == true &&
+          hasActiveLink(cameraId) &&
           request.resource.data.pairingCode == get(/databases/$(database)/documents/cameras/$(cameraId)).data.pairingCode;
         // read: モニター本人またはカメラオーナーのみ
         allow read: if request.auth != null &&

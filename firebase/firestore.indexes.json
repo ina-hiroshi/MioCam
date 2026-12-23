@@ -31,6 +31,14 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "cameras",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "isOnline", "order": "ASCENDING"},
+        {"fieldPath": "heartbeatAt", "order": "ASCENDING"}
+      ]
     }
   ],
   "fieldOverrides": []

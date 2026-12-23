@@ -5,7 +5,12 @@ import {onCall, HttpsError} from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 
+import {isDocumentId} from "./document-id";
+
 admin.initializeApp();
+
+export {issueWidgetToken, revokeWidgetToken, widgetSnapshot,
+  detectOfflineCameras, onCareEventCreated, onCareCameraUpdated} from "./care";
 
 const db = admin.firestore();
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -288,17 +293,6 @@ export const verifyPairingAndCreateLink = onCall(
     return result;
   }
 );
-
-/**
- * Firestore の文書 ID として使える値か確認する
- * @param {unknown} value 入力値
- * @return {boolean} 文書 ID として有効か
- */
-function isDocumentId(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0 &&
-    !value.includes("/") && value !== "." && value !== ".." &&
-    !/^__.*__$/.test(value) && Buffer.byteLength(value) <= 1500;
-}
 
 /**
  * 認証とカメラ ID を検証する
