@@ -21,11 +21,31 @@ SLIDES = (
 )
 
 
+def cut_widget(path):
+    """単色（#00FF00）の背景に置いて撮った大のウィジェットだけを切り出す。"""
+    from PIL import Image
+
+    image = Image.open(path).convert("RGB")
+    width, height = image.size
+    green = (0, 255, 0)
+    # ステータスバーとホームバーを避け、中央の縦と横の線で端を探す
+    xs = [x for x in range(width) if image.getpixel((x, height // 2)) != green]
+    ys = [y for y in range(height // 10, height * 9 // 10) if image.getpixel((width // 2, y)) != green]
+    if not xs or not ys or image.getpixel((5, height // 2)) != green:
+        raise ValueError(f"{path}: ウィジェットの範囲が見つかりません")
+    output = path.with_name("widget_large.cut.png")
+    # 縁に混じる緑を落とす
+    image.crop((xs[0] + 3, ys[0] + 3, xs[-1] - 2, ys[-1] - 2)).save(output)
+    return output
+
+
 def screen(locale, name, allow_placeholder):
     path = SCREENSHOTS / "raw" / locale / f"{name}.png"
+    if name == "widget_large" and path.is_file():
+        return f'<img src="{cut_widget(path).as_uri()}" alt="{name}">'
     if path.is_file():
         size = UPLOAD["png_dimensions"](path)
-        if name != "widget_large" and size != (1320, 2868):
+        if size != (1320, 2868):
             raise ValueError(f"{path}: expected 1320x2868, got {size}")
         return f'<img class="screen" src="{path.as_uri()}" alt="{name}">'
     if allow_placeholder:
@@ -44,7 +64,7 @@ def render(template, locale, captures, captions, number, width, height):
     else:
         name = SLIDES[number - 1]
         lead, detail = map(escape, captions[name])
-        logo = (ROOT / "docs" / "mockups" / "icon.png").as_uri()
+        logo = (sorted((ROOT / "MioCam/Resources/Assets.xcassets/AppIconImage.imageset").glob("*.png"))[0]).as_uri()
         content = (
             f'<header class="caption"><img class="logo" src="{logo}" alt="MioCam">'
             f'<h1><span class="lead">{lead}</span><span class="detail">{detail}</span></h1></header>'
@@ -57,8 +77,10 @@ def render(template, locale, captures, captions, number, width, height):
         phone_width=phone_width, bezel=round(phone_width * 0.022),
         logo_size=round(height * 0.05), lead_size=round(height * 0.053),
         detail_size=round(height * 0.04), panorama_offset=-100 * (number - 1),
-        widget_width=round(min(width * 0.86, phone_width * 1.12)),
-        widget_radius=round(phone_width * 0.08),
+        widget_width=round(phone_width * 1.0),
+        widget_radius=round(phone_width * 29 / 364),
+        # iPhone の画面の、小のウィジェット2つのすぐ下
+        widget_top=round(height * 0.27 + phone_width * 2868 / 1320 * 0.275),
     )
 
 

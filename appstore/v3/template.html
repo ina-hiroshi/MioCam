@@ -21,7 +21,12 @@
   .phone {
     position: absolute; width: ${phone_width}px; aspect-ratio: 1320 / 2868;
     border: ${bezel}px solid #191919; border-radius: 15% / 7%;
-    overflow: hidden; background: #c7c7c7;
+    overflow: hidden; background: #c7c7c7; box-shadow: 0 ${bezel}px ${logo_size}px #2d140033;
+  }
+  /* 撮った画像には Dynamic Island が写らないので重ねる */
+  .phone::after {
+    content: ""; position: absolute; top: 1.2%; left: 50%; width: 29%; height: 3.9%;
+    transform: translateX(-50%); border-radius: 999px; background: #050505;
   }
   .screen, .widget img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .single .phone { top: 27%; left: 50%; transform: translateX(-50%); }
@@ -30,8 +35,9 @@
   .panorama .livingroom { top: 8%; left: 74%; transform: rotate(14deg); }
   .panorama .nursery { top: 3%; left: 33%; transform: rotate(-10deg); }
   .widget {
-    position: absolute; z-index: 1; left: 50%; top: 48%; width: ${widget_width}px;
+    position: absolute; z-index: 1; left: 50%; top: ${widget_top}px; width: ${widget_width}px;
     transform: translateX(-50%); overflow: hidden; border-radius: ${widget_radius}px;
+    box-shadow: 0 ${bezel}px ${logo_size}px #2d140066;
   }
   .widget img { height: auto; }
   .widget .placeholder { aspect-ratio: 2 / 1; background: #a4a4a4; }
