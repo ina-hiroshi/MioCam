@@ -67,8 +67,8 @@ struct LiveChrome: View {
                     .frame(maxWidth: .infinity)
                 }
             } else if isLandscape {
-                HStack(alignment: .top, spacing: 8) {
-                    header
+                HStack(spacing: 8) {
+                    header.frame(maxHeight: .infinity, alignment: .top)
                     ViewThatFits(in: .vertical) {
                         controlBar(vertical: true).fixedSize(horizontal: false, vertical: true)
                         ScrollView { controlBar(vertical: true) }
