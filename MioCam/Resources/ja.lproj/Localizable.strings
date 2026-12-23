@@ -48,11 +48,11 @@
 
 /* MioCamApp */
 "app_name" = "MioCam";
-"select_role_prompt" = "このデバイスの役割を選んでください";
-"camera_role" = "カメラ";
-"camera_role_desc" = "このデバイスで映像を配信します";
-"monitor_role" = "モニター";
-"monitor_role_desc" = "別のデバイスの映像を見ます";
+"select_role_prompt" = "この端末の役割を選んでください";
+"camera_role" = "カメラにする";
+"camera_role_desc" = "この端末で映像を送ります";
+"monitor_role" = "モニターにする";
+"monitor_role_desc" = "ほかの端末の映像を見ます";
 "sign_out" = "サインアウト";
 
 /* SignInWithAppleView */
@@ -182,3 +182,12 @@
 "paired_monitors_connected" = "接続中";
 "paired_monitors_load_failed" = "見られる人の一覧を読み込めませんでした。";
 "paired_monitors_invalid_response" = "サーバーからの応答を読み取れませんでした。";
+"role_help" = "使い方";
+"onboarding_monitor_page4_title" = "ウィジェットと通知";
+"onboarding_monitor_page4_body" = "ウィジェットでカメラの状態を確認できます。泣き声や犬・猫の鳴き声を検知すると通知が届きます。";
+"battery_percent_low" = "%@、電池低下";
+"push_body_cry" = "泣き声が聞こえました";
+"push_body_bark" = "犬の鳴き声が聞こえました";
+"push_body_meow" = "猫の鳴き声が聞こえました";
+"push_body_offline" = "カメラが止まりました。映像を見られません";
+"push_body_battery" = "電池の残りが%@%%です。充電してください";

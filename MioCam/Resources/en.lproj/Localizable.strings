@@ -48,11 +48,11 @@
 
 /* MioCamApp */
 "app_name" = "MioCam";
-"select_role_prompt" = "Select this device's role";
-"camera_role" = "Camera";
+"select_role_prompt" = "Choose a role for this device";
+"camera_role" = "Use as a camera";
 "camera_role_desc" = "Stream video from this device";
-"monitor_role" = "Monitor";
-"monitor_role_desc" = "View video from another device";
+"monitor_role" = "Use as a monitor";
+"monitor_role_desc" = "Watch video from other devices";
 "sign_out" = "Sign Out";
 
 /* SignInWithAppleView */
@@ -182,3 +182,12 @@
 "paired_monitors_connected" = "Connected";
 "paired_monitors_load_failed" = "Couldn’t load the people with access.";
 "paired_monitors_invalid_response" = "Couldn’t read the server response.";
+"role_help" = "How to use";
+"onboarding_monitor_page4_title" = "Widgets and notifications";
+"onboarding_monitor_page4_body" = "Check camera status in a widget. Get notified when the camera detects crying, barking, or meowing.";
+"battery_percent_low" = "%@, low battery";
+"push_body_cry" = "Crying was detected";
+"push_body_bark" = "A dog bark was detected";
+"push_body_meow" = "A cat meow was detected";
+"push_body_offline" = "The camera stopped. Live video is unavailable.";
+"push_body_battery" = "The battery is at %@%%. Please charge the camera.";

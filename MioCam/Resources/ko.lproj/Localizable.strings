@@ -49,10 +49,10 @@
 /* MioCamApp */
 "app_name" = "MioCam";
 "select_role_prompt" = "이 기기의 역할을 선택하세요";
-"camera_role" = "카메라";
-"camera_role_desc" = "이 기기에서 영상 스트리밍";
-"monitor_role" = "모니터";
-"monitor_role_desc" = "다른 기기의 영상 보기";
+"camera_role" = "카메라로 사용";
+"camera_role_desc" = "이 기기에서 영상을 전송합니다";
+"monitor_role" = "모니터로 사용";
+"monitor_role_desc" = "다른 기기의 영상을 봅니다";
 "sign_out" = "로그아웃";
 
 /* SignInWithAppleView */
@@ -182,3 +182,12 @@
 "paired_monitors_connected" = "연결됨";
 "paired_monitors_load_failed" = "카메라를 볼 수 있는 사람의 목록을 불러오지 못했습니다.";
 "paired_monitors_invalid_response" = "서버 응답을 읽을 수 없습니다.";
+"role_help" = "사용 방법";
+"onboarding_monitor_page4_title" = "위젯 및 알림";
+"onboarding_monitor_page4_body" = "위젯에서 카메라 상태를 확인하세요. 울음소리나 개 짖는 소리, 고양이 울음소리가 감지되면 알림을 받습니다.";
+"battery_percent_low" = "%@, 배터리 부족";
+"push_body_cry" = "울음소리가 감지되었습니다";
+"push_body_bark" = "개 짖는 소리가 감지되었습니다";
+"push_body_meow" = "고양이 울음소리가 감지되었습니다";
+"push_body_offline" = "카메라가 멈췄습니다. 실시간 영상을 볼 수 없습니다.";
+"push_body_battery" = "배터리가 %@%% 남았습니다. 카메라를 충전해 주세요.";

@@ -48,11 +48,11 @@
 
 /* MioCamApp */
 "app_name" = "MioCam";
-"select_role_prompt" = "Seleccione el rol de este dispositivo";
-"camera_role" = "Cámara";
-"camera_role_desc" = "Transmitir video desde este dispositivo";
-"monitor_role" = "Monitor";
-"monitor_role_desc" = "Ver video de otro dispositivo";
+"select_role_prompt" = "Elige un rol para este dispositivo";
+"camera_role" = "Usar como cámara";
+"camera_role_desc" = "Transmite vídeo desde este dispositivo";
+"monitor_role" = "Usar como monitor";
+"monitor_role_desc" = "Ve el vídeo de otros dispositivos";
 "sign_out" = "Cerrar sesión";
 
 /* SignInWithAppleView */
@@ -182,3 +182,12 @@
 "paired_monitors_connected" = "Conectado";
 "paired_monitors_load_failed" = "No se pudo cargar la lista de personas con acceso.";
 "paired_monitors_invalid_response" = "No se pudo leer la respuesta del servidor.";
+"role_help" = "Cómo funciona";
+"onboarding_monitor_page4_title" = "Widgets y notificaciones";
+"onboarding_monitor_page4_body" = "Consulta el estado de la cámara en un widget. Recibe avisos cuando la cámara detecte llantos, ladridos o maullidos.";
+"battery_percent_low" = "%@, batería baja";
+"push_body_cry" = "Se ha detectado un llanto";
+"push_body_bark" = "Se ha detectado el ladrido de un perro";
+"push_body_meow" = "Se ha detectado el maullido de un gato";
+"push_body_offline" = "La cámara se ha detenido. El vídeo en directo no está disponible.";
+"push_body_battery" = "Queda un %@%% de batería. Carga la cámara.";

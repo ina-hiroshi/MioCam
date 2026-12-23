@@ -9,73 +9,74 @@ import SwiftUI
 import AuthenticationServices
 import Foundation
 
-
 /// Sign in with Apple 画面
 struct SignInWithAppleView: View {
     @StateObject private var viewModel = AuthViewModel()
     @Environment(\.colorScheme) var colorScheme
     
     var body: some View {
-        VStack(spacing: 32) {
-            Spacer()
-            
-            // ロゴエリア
-            VStack(spacing: 16) {
-                Image("AppIconImage")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 150, height: 150)
-                
-                Text(String(localized: "app_name"))
-                    .font(.system(.largeTitle, design: .rounded))
-                    .fontWeight(.bold)
-                    .foregroundColor(.mioTextPrimary)
+        ScrollView {
+            VStack(spacing: 20) {
+                // ロゴエリア
+                VStack(spacing: 16) {
+                    Image("AppIconImage")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 112, height: 112)
+                        .clipShape(RoundedRectangle(cornerRadius: 26))
+                        .accessibilityHidden(true)
+
+                    Text(String(localized: "app_name"))
+                        .font(.system(.largeTitle, design: .rounded))
+                        .fontWeight(.bold)
+                        .foregroundColor(.mioTextPrimary)
+                }
+
+                // 説明テキスト
+                VStack(spacing: 12) {
+                    Text(String(localized: "tagline"))
+                        .font(.system(.title3, design: .rounded))
+                        .fontWeight(.semibold)
+                        .foregroundColor(.mioTextPrimary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+
+                    Text(String(localized: "sign_in_apple_prompt"))
+                        .font(.system(.body))
+                        .foregroundColor(.mioTextSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
+
+                // Sign in with Apple ボタン
+                SignInWithAppleButton(.signIn) { request in
+                    request.requestedScopes = [.fullName, .email]
+                } onCompletion: { result in
+                    handleSignInResult(result)
+                }
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .frame(height: 56)
+                .cornerRadius(16)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 48)
+                .disabled(viewModel.isLoading)
+                .opacity(viewModel.isLoading ? 0.6 : 1.0)
+
+                if viewModel.isLoading {
+                    ProgressView()
+                        .padding(.bottom, 24)
+                }
+
+                if let errorMessage = viewModel.errorMessage {
+                    Text(errorMessage)
+                        .font(.system(.caption))
+                        .foregroundColor(.mioError)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 24)
+                }
             }
-            
-            // 説明テキスト
-            VStack(spacing: 12) {
-                Text(String(localized: "tagline"))
-                    .font(.system(.title3, design: .rounded))
-                    .fontWeight(.semibold)
-                    .foregroundColor(.mioTextPrimary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                
-                Text(String(localized: "sign_in_apple_prompt"))
-                    .font(.system(.body))
-                    .foregroundColor(.mioTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            
-            Spacer()
-            
-            // Sign in with Apple ボタン
-            SignInWithAppleButton(.signIn) { request in
-                request.requestedScopes = [.fullName, .email]
-            } onCompletion: { result in
-                handleSignInResult(result)
-            }
-            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-            .frame(height: 56)
-            .cornerRadius(16)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 48)
-            .disabled(viewModel.isLoading)
-            .opacity(viewModel.isLoading ? 0.6 : 1.0)
-            
-            if viewModel.isLoading {
-                ProgressView()
-                    .padding(.bottom, 24)
-            }
-            
-            if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.system(.caption))
-                    .foregroundColor(.mioError)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.mioPrimary.ignoresSafeArea())

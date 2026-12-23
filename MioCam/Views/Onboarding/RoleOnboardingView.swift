@@ -16,6 +16,7 @@ struct RoleOnboardingView: View {
     var onComplete: () -> Void
 
     @State private var pageIndex = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct PageItem: Identifiable {
         let id: String
@@ -66,6 +67,12 @@ struct RoleOnboardingView: View {
                     symbol: "speaker.wave.2.fill",
                     title: String(localized: "onboarding_monitor_page3_title"),
                     body: String(localized: "onboarding_monitor_page3_body")
+                ),
+                PageItem(
+                    id: "monitor-3",
+                    symbol: "bell.badge",
+                    title: String(localized: "onboarding_monitor_page4_title"),
+                    body: String(localized: "onboarding_monitor_page4_body")
                 )
             ]
         }
@@ -82,17 +89,21 @@ struct RoleOnboardingView: View {
             VStack(spacing: 0) {
                 TabView(selection: $pageIndex) {
                     ForEach(Array(pageItems.enumerated()), id: \.element.id) { index, item in
-                        onboardingPage(symbol: item.symbol, title: item.title, body: item.body)
-                            .tag(index)
+                        ScrollView {
+                            onboardingPage(symbol: item.symbol, title: item.title, body: item.body)
+                                .padding(.bottom, 32)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .tag(index)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: 360)
+
 
                 Button {
                     if pageIndex < lastPageIndex {
-                        withAnimation {
+                        withAnimation(reduceMotion ? nil : .default) {
                             pageIndex += 1
                         }
                     } else {
@@ -106,7 +117,7 @@ struct RoleOnboardingView: View {
                     )
                     .font(.system(.body, design: .rounded))
                     .fontWeight(.semibold)
-                    .foregroundColor(.white)
+                    .foregroundColor(.mioOnAccent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(
@@ -132,7 +143,8 @@ struct RoleOnboardingView: View {
             Spacer(minLength: 24)
 
             Image(systemName: symbol)
-                .font(.system(size: 56))
+                .font(.largeTitle)
+                .accessibilityHidden(true)
                 .foregroundStyle(role == .camera ? Color.mioAccent : Color.mioAccentSub)
                 .symbolRenderingMode(.hierarchical)
 

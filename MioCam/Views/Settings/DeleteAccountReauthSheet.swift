@@ -19,42 +19,43 @@ struct DeleteAccountReauthSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 32) {
-                Spacer()
-
-                Text(String(localized: "delete_account_reauth_message"))
-                    .font(.system(.body))
-                    .foregroundColor(.mioTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-
-                SignInWithAppleButton(.signIn) { request in
-                    request.requestedScopes = [.fullName, .email]
-                } onCompletion: { result in
-                    handleReauthResult(result)
-                }
-                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                .frame(height: 56)
-                .cornerRadius(16)
-                .padding(.horizontal, 24)
-                .disabled(isLoading)
-                .opacity(isLoading ? 0.6 : 1.0)
-
-                if isLoading {
-                    ProgressView()
-                        .padding(.top, 16)
-                }
-
-                if let message = errorMessage {
-                    Text(message)
-                        .font(.system(.caption))
-                        .foregroundColor(.mioError)
+            ScrollView {
+                VStack(spacing: 20) {
+                    Text(String(localized: "delete_account_reauth_message"))
+                        .font(.system(.body))
+                        .foregroundColor(.mioTextSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
-                        .padding(.top, 16)
-                }
 
-                Spacer()
+                    SignInWithAppleButton(.signIn) { request in
+                        request.requestedScopes = [.fullName, .email]
+                    } onCompletion: { result in
+                        handleReauthResult(result)
+                    }
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .frame(height: 56)
+                    .cornerRadius(16)
+                    .padding(.horizontal, 24)
+                    .disabled(isLoading)
+                    .opacity(isLoading ? 0.6 : 1.0)
+
+                    if isLoading {
+                        ProgressView()
+                            .padding(.top, 16)
+                    }
+
+                    if let message = errorMessage {
+                        Text(message)
+                            .font(.system(.caption))
+                            .foregroundColor(.mioError)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 16)
+                    }
+
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.mioPrimary.ignoresSafeArea())

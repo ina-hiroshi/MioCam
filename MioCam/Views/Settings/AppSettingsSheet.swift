@@ -23,10 +23,11 @@ struct AppSettingsSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            Form {
                 // ユーザー名
                 Section(header: Text(String(localized: "user_name"))) {
                     TextField(String(localized: "display_name_placeholder"), text: $displayNameInput)
+                        .frame(minHeight: 44)
                         .textContentType(.username)
                         .autocapitalization(.words)
                         .disabled(isSavingDisplayName)
@@ -51,41 +52,54 @@ struct AppSettingsSheet: View {
                             }
                             Spacer()
                         }
+                        .frame(minHeight: 44)
                     }
                     .disabled(displayNameInput.isEmpty || isSavingDisplayName)
                 }
+                .listRowBackground(Color.mioSecondaryBg)
 
                 // アカウント削除
                 Section {
                     Button(role: .destructive) {
                         showDeleteAccountConfirmation = true
                     } label: {
-                        Text(String(localized: "delete_account"))
+                        Text("delete_account")
+                            .foregroundStyle(Color.mioError)
+                            .frame(minHeight: 44)
                     }
                 }
+                .listRowBackground(Color.mioSecondaryBg)
 
                 if consentService.isPrivacyOptionsRequired {
                     Section(header: Text(String(localized: "ad_privacy_section_title"))) {
-                        Button(String(localized: "ad_privacy_options")) {
+                        Button {
                             Task {
                                 try? await consentService.presentPrivacyOptionsForm()
                             }
+                        } label: {
+                            Text("ad_privacy_options").frame(minHeight: 44)
                         }
                     }
+                    .listRowBackground(Color.mioSecondaryBg)
                 }
 
                 Section {
-                    Button(String(localized: "onboarding_show_again")) {
+                    Button {
                         dismiss()
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 400_000_000)
                             onboardingReplayPresenter.startReplay()
                         }
+                    } label: {
+                        Text("onboarding_show_again").frame(minHeight: 44)
                     }
                 } footer: {
                     Text(String(localized: "onboarding_show_again_footer"))
                 }
+                .listRowBackground(Color.mioSecondaryBg)
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.mioPrimary.ignoresSafeArea())
             .navigationTitle(String(localized: "settings_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -101,7 +115,7 @@ struct AppSettingsSheet: View {
             .onChange(of: authService.displayName) { newValue in
                 displayNameInput = newValue ?? ""
             }
-            .alert(String(localized: "delete_account"), isPresented: $showDeleteAccountConfirmation) {
+            .confirmationDialog(String(localized: "delete_account"), isPresented: $showDeleteAccountConfirmation, titleVisibility: .visible) {
                 Button(String(localized: "cancel"), role: .cancel) {}
                 Button(String(localized: "delete_confirm"), role: .destructive) {
                     showDeleteAccountReauth = true

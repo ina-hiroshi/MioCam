@@ -25,7 +25,19 @@ struct MioCamApp: App {
                 .environmentObject(authService)
                 .environmentObject(SubscriptionService.shared)
                 .environmentObject(ConsentService.shared)
-                .preferredColorScheme(.light)
+                .tint(.mioAccent)
+                .onOpenURL { url in
+                    guard url.scheme?.lowercased() == "miocam" else { return }
+                    let components = url.pathComponents
+                    switch url.host?.lowercased() {
+                    case "camera" where components.count == 2 && components[1] != "/":
+                        DeepLinkRouter.shared.pending = .camera(components[1])
+                    case "records" where components.isEmpty || components == ["/"]:
+                        DeepLinkRouter.shared.pending = .records
+                    default:
+                        break
+                    }
+                }
         }
     }
 }
@@ -63,131 +75,62 @@ struct RoleSelectionView: View {
     @StateObject private var onboardingReplayPresenter = OnboardingReplayPresenter()
     @State private var showAppSettings = false
 
-    enum AppRole {
+    @ObservedObject private var deepLinkRouter = DeepLinkRouter.shared
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var path: [AppRole] = []
+
+    enum AppRole: Hashable {
         case camera
         case monitor
     }
-    
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 32) {
-                Spacer()
-                
-                // タイトルエリア
-                VStack(spacing: 12) {
-                    Image("AppIconImage")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 150, height: 150)
-                    
-                    Text(String(localized: "app_name"))
-                        .font(.system(.largeTitle, design: .rounded))
-                        .fontWeight(.bold)
-                        .foregroundColor(.mioTextPrimary)
-                    
-                    Text(String(localized: "select_role_prompt"))
-                        .font(.system(.body))
-                        .foregroundColor(.mioTextSecondary)
-                }
-                
-                Spacer()
-                
-                // 役割選択ボタン
-                VStack(spacing: 16) {
-                    // カメラボタン
-                    NavigationLink(value: AppRole.camera) {
-                        HStack(spacing: 16) {
-                            Image(systemName: "video.fill")
-                                .font(.system(size: 28))
-                                .frame(width: 44)
-                            
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(String(localized: "camera_role"))
-                                    .font(.system(.title3, design: .rounded))
-                                    .fontWeight(.semibold)
-                                
-                                Text(String(localized: "camera_role_desc"))
-                                    .font(.system(.caption))
-                                    .opacity(0.8)
-                            }
-                            
-                            Spacer()
-                            
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 14, weight: .semibold))
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 20)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(Color.mioAccent)
-                        )
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(spacing: 20) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { actions }
+                        VStack(alignment: .trailing, spacing: 8) { actions }
                     }
-                    
-                    // モニターボタン
-                    NavigationLink(value: AppRole.monitor) {
-                        HStack(spacing: 16) {
-                            Image(systemName: "eye.fill")
-                                .font(.system(size: 28))
-                                .frame(width: 44)
-                            
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(String(localized: "monitor_role"))
-                                    .font(.system(.title3, design: .rounded))
-                                    .fontWeight(.semibold)
-                                
-                                Text(String(localized: "monitor_role_desc"))
-                                    .font(.system(.caption))
-                                    .opacity(0.8)
-                            }
-                            
-                            Spacer()
-                            
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 14, weight: .semibold))
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 20)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(Color.mioAccentSub)
-                        )
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+
+                    VStack(spacing: 8) {
+                        Image("AppIconImage")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 112, height: 112)
+                            .clipShape(RoundedRectangle(cornerRadius: 26))
+                            .accessibilityHidden(true)
+                        Text("app_name")
+                            .font(.largeTitle.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Text("select_role_prompt")
+                            .foregroundStyle(Color.mioTextSecondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, 20)
+
+                    VStack(spacing: 10) {
+                        roleLink(.camera, title: "camera_role", detail: "camera_role_desc",
+                                 symbol: "video", color: .mioAccent)
+                        roleLink(.monitor, title: "monitor_role", detail: "monitor_role_desc",
+                                 symbol: "display", color: .mioAccentSub)
+                    }
+
+                    Button {
+                        try? authService.signOut()
+                    } label: {
+                        Text("sign_out")
+                            .font(.footnote)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                 }
-                .padding(.horizontal, 24)
-                
-                Spacer()
-                
-                // サインアウトボタン
-                Button {
-                    try? authService.signOut()
-                } label: {
-                    Text(String(localized: "sign_out"))
-                        .font(.system(.footnote))
-                        .foregroundColor(.mioTextSecondary)
-                }
-                .padding(.bottom, 32)
+                .padding(16)
+                .foregroundStyle(Color.mioTextPrimary)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.mioPrimary.ignoresSafeArea())
-            .toolbar {
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    Button {
-                        onboardingReplayPresenter.startReplay()
-                    } label: {
-                        Image(systemName: "questionmark.circle")
-                    }
-                    .accessibilityLabel(String(localized: "onboarding_show_again"))
-                    Button {
-                        showAppSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel(String(localized: "settings_title"))
-                }
-            }
+            .onAppear(perform: openPendingLink)
+            .onChange(of: deepLinkRouter.pending) { _ in openPendingLink() }
             .onboardingReplaySheets(presenter: onboardingReplayPresenter)
             .sheet(isPresented: $showAppSettings) {
                 AppSettingsSheet()
@@ -208,7 +151,56 @@ struct RoleSelectionView: View {
             }
         }
     }
-}
 
-// Hashableに準拠させてnavigationDestinationで使えるようにする
-extension RoleSelectionView.AppRole: Hashable {}
+    private func openPendingLink() {
+        guard deepLinkRouter.pending != nil, path.last != .monitor else { return }
+        path = [.monitor]
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Button {
+            onboardingReplayPresenter.startReplay()
+        } label: {
+            Text("role_help")
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 44, minHeight: 44)
+                .padding(.horizontal, 8)
+        }
+        Button {
+            showAppSettings = true
+        } label: {
+            Text("settings_title")
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 44, minHeight: 44)
+                .padding(.horizontal, 8)
+        }
+    }
+
+    private func roleLink(
+        _ role: AppRole, title: LocalizedStringKey, detail: LocalizedStringKey,
+        symbol: String, color: Color
+    ) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(spacing: 14))
+
+        return NavigationLink(value: role) {
+            layout {
+                Image(systemName: symbol)
+                    .font(.title2)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.body.bold())
+                    Text(detail).font(.subheadline)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .foregroundStyle(Color.mioOnAccent)
+            .background(color, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+}
