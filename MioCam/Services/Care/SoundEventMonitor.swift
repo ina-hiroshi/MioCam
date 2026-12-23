@@ -14,6 +14,7 @@ final class SoundEventMonitor {
     private var onWindow: (([CareSoundKind: Double], Date) -> Void)?
     private var interrupted = false
     private var hasTap = false
+    private var tapHardwareFormat: AVAudioFormat?
 
     func start(onWindow: @escaping ([CareSoundKind: Double], Date) -> Void) {
         guard self.onWindow == nil else { return }
@@ -31,6 +32,9 @@ final class SoundEventMonitor {
                     if name == AVAudioSession.interruptionNotification, let type {
                         self.interrupted = type == AVAudioSession.InterruptionType.began.rawValue
                     }
+                    // 起動そのものが経路の変化を知らせることがある。動いていて形式も同じなら作り直さない
+                    if name == AVAudioSession.routeChangeNotification, self.engine.isRunning,
+                       self.engine.inputNode.inputFormat(forBus: 0) == self.tapHardwareFormat { return }
                     self.rebuild()
                 }
             })
@@ -81,6 +85,7 @@ final class SoundEventMonitor {
                 analyzer.analyze(buffer, atAudioFramePosition: time.sampleTime)
             }
             hasTap = true
+            tapHardwareFormat = hardwareFormat
             try engine.start()
         } catch {
             removeTap()
