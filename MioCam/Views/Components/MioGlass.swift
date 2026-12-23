@@ -11,7 +11,10 @@ private struct MioGlass<Surface: Shape>: ViewModifier {
         if reduceTransparency {
             content.background(overLiveVideo ? liveBackground : Color.mioSecondaryBg, in: shape)
         } else if #available(iOS 26.0, *) {
-            content.glassEffect(overLiveVideo ? .regular.tint(liveBackground.opacity(0.85)) : .regular, in: shape)
+            // 明るい映像の上でも白い文字が読めるよう、ガラスと文字の間に暗い地を敷く
+            content
+                .background(overLiveVideo ? liveBackground.opacity(0.45) : .clear, in: shape)
+                .glassEffect(.regular, in: shape)
         } else if overLiveVideo {
             content
                 .background(liveBackground.opacity(0.38), in: shape)

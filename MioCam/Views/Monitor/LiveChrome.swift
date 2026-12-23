@@ -181,13 +181,13 @@ struct LiveChrome: View {
         return layout {
             Button(action: actions.toggleAudio) {
                 control(isAudioOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                        title: String(localized: "sound", table: "Live"))
+                        title: String(localized: "sound", table: "Live"), vertical: vertical)
             }
             .accessibilityValue(stateLabel(isAudioOn))
 
             Button {} label: {
                 control(isMicActive ? "mic.badge.plus" : "mic.fill",
-                        title: String(localized: "talk", table: "Live"), talk: true)
+                        title: String(localized: "talk", table: "Live"), vertical: vertical, talk: true)
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
@@ -200,24 +200,27 @@ struct LiveChrome: View {
 
             if showsPhoto {
                 Button(action: actions.savePhoto) {
-                    control("camera", title: String(localized: "photo", table: "Live"))
+                    control("camera", title: String(localized: "photo", table: "Live"), vertical: vertical)
                 }
             }
 
             Button(action: actions.showMore) {
-                control("ellipsis", title: String(localized: "more", table: "Live"))
+                control("ellipsis", title: String(localized: "more", table: "Live"), vertical: vertical)
             }
         }
         .buttonStyle(.plain)
-        .padding(isLandscape ? 5 : 8)
-        .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 28)))
+        .padding(.horizontal, isLandscape ? 5 : 8)
+        .padding(.vertical, isLandscape ? 5 : 7)
+        .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 26)))
     }
 
-    private func control(_ symbol: String, title: String, talk: Bool = false) -> some View {
-        VStack(spacing: isLandscape ? 0 : 4) {
+    private func control(_ symbol: String, title: String, vertical: Bool, talk: Bool = false) -> some View {
+        // 横に並べるときは、アイコンの高さを「話す」の丸に合わせ、4つの中心をそろえる
+        let iconHeight: CGFloat = talk || !vertical ? 48 : (isLandscape ? 30 : 44)
+        return VStack(spacing: isLandscape ? 0 : 2) {
             Image(systemName: symbol)
-                .font(talk ? .title2 : .body)
-                .frame(width: talk ? 72 : 44, height: talk ? 72 : (isLandscape ? 30 : 44))
+                .font(.title3)
+                .frame(width: 48, height: iconHeight)
                 .background {
                     if talk {
                         Circle().fill(isMicActive ? Color(red: 140.0 / 255, green: 57.0 / 255, blue: 13.0 / 255)
@@ -228,7 +231,7 @@ struct LiveChrome: View {
                 .accessibilityHidden(true)
             Text(title).font(.footnote).multilineTextAlignment(.center)
         }
-        .frame(minHeight: isLandscape ? 44 : 68, alignment: .bottom)
+        .frame(minHeight: 44, alignment: .bottom)
         .frame(maxWidth: isLandscape || typeSize.isAccessibilitySize ? nil : .infinity)
         .contentShape(Rectangle())
     }
