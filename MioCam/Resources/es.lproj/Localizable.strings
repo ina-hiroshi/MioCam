@@ -92,8 +92,8 @@
 "camera_settings_title" = "Configuración de cámara";
 "done" = "Listo";
 "regenerate" = "Regenerar";
-"regenerate_pairing_alert_message" = "Regenerar el código de emparejamiento.";
-"regenerate_pairing_alert_detail" = "Regenerar desconectará todos los monitores. ¿Continuar?";
+"regenerate_pairing_alert_message" = "Al regenerar el código, todas las personas que se hayan emparejado perderán el acceso a la cámara. Para volver a verla, tendrán que escanear el nuevo código QR.";
+"regenerate_pairing_alert_detail" = "Al regenerar el código, todas las personas que se hayan emparejado perderán el acceso a la cámara. Para volver a verla, tendrán que escanear el nuevo código QR.";
 "stop" = "Detener";
 "stop_camera_alert_message" = "Detener la cámara desconectará todos los monitores.";
 "camera_not_registered" = "Cámara no registrada. Inicie la cámara e intente de nuevo.";
@@ -173,3 +173,12 @@
 "mock_connected_user" = "Papá";
 "mock_online_updated_recently" = "● En línea ・ Actualizado hace 1 s";
 "mock_online_only" = "● En línea";
+
+"paired_monitors_title" = "Personas con acceso";
+"paired_monitors_revoke" = "Revocar acceso";
+"paired_monitors_revoke_title" = "¿Revocar el acceso de %@?";
+"paired_monitors_revoke_message" = "Esta cámara dejará de aparecer en sus monitores. Para volver a verla, tendrá que escanear el código QR.";
+"paired_monitors_empty" = "No hay nadie emparejado con esta cámara";
+"paired_monitors_connected" = "Conectado";
+"paired_monitors_load_failed" = "No se pudo cargar la lista de personas con acceso.";
+"paired_monitors_invalid_response" = "No se pudo leer la respuesta del servidor.";

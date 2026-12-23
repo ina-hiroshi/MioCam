@@ -31,7 +31,7 @@ struct MonitorSettingsSheet: View {
                         Text(String(localized: "camera_name"))
                             .foregroundColor(.mioTextSecondary)
                         Spacer()
-                        Text(cameraLink.cameraDeviceName)
+                        Text(cameraLink.resolvedCameraName(deviceName: cameraInfo?.deviceName))
                             .foregroundColor(.mioTextPrimary)
                     }
                     

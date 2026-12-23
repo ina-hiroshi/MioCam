@@ -92,8 +92,8 @@
 "camera_settings_title" = "カメラ設定";
 "done" = "完了";
 "regenerate" = "再生成";
-"regenerate_pairing_alert_message" = "ペアリングコードを再生成します。";
-"regenerate_pairing_alert_detail" = "再生成すると、現在接続中のモニターはすべて切断されます。続けますか？";
+"regenerate_pairing_alert_message" = "再生成すると、これまでにペアリングした人は全員、カメラを見られなくなります。もう一度見るには、新しいQRコードの読み取りが必要です。";
+"regenerate_pairing_alert_detail" = "再生成すると、これまでにペアリングした人は全員、カメラを見られなくなります。もう一度見るには、新しいQRコードの読み取りが必要です。";
 "stop" = "停止";
 "stop_camera_alert_message" = "カメラを停止すると、すべてのモニターとの接続が切断されます。";
 "camera_not_registered" = "カメラが登録されていません。カメラを起動してから再度お試しください。";
@@ -173,3 +173,12 @@
 "mock_connected_user" = "パパ";
 "mock_online_updated_recently" = "● オンライン ・ 1秒前更新";
 "mock_online_only" = "● オンライン";
+
+"paired_monitors_title" = "見られる人";
+"paired_monitors_revoke" = "取り消す";
+"paired_monitors_revoke_title" = "%@さんを取り消しますか？";
+"paired_monitors_revoke_message" = "この人のモニターには、このカメラが表示されなくなります。もう一度見るには、QRコードの読み取りが必要です。";
+"paired_monitors_empty" = "ペアリング済みの人はいません";
+"paired_monitors_connected" = "接続中";
+"paired_monitors_load_failed" = "見られる人の一覧を読み込めませんでした。";
+"paired_monitors_invalid_response" = "サーバーからの応答を読み取れませんでした。";

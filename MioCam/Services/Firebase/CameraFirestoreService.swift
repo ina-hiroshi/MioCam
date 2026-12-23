@@ -129,15 +129,6 @@ class CameraFirestoreService {
         ])
     }
     
-    /// ペアリングコードを再生成
-    func regeneratePairingCode(cameraId: String) async throws -> String {
-        let newPairingCode = FirestoreService.shared.generatePairingCode()
-        try await db.collection("cameras").document(cameraId).updateData([
-            "pairingCode": newPairingCode
-        ])
-        return newPairingCode
-    }
-    
     /// 接続中のモニター数を更新
     func updateConnectedMonitorCount(cameraId: String, count: Int) async throws {
         try await db.collection("cameras").document(cameraId).updateData([

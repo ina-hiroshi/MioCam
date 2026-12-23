@@ -26,3 +26,10 @@ struct MonitorLinkModel: Codable, Identifiable {
         case isActive
     }
 }
+
+extension MonitorLinkModel {
+    func resolvedCameraName(deviceName: String?) -> String {
+        guard let deviceName, !deviceName.isEmpty else { return cameraDeviceName }
+        return deviceName
+    }
+}

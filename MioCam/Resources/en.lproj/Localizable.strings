@@ -92,8 +92,8 @@
 "camera_settings_title" = "Camera Settings";
 "done" = "Done";
 "regenerate" = "Regenerate";
-"regenerate_pairing_alert_message" = "Regenerate the pairing code.";
-"regenerate_pairing_alert_detail" = "Regenerating will disconnect all monitors. Continue?";
+"regenerate_pairing_alert_message" = "Regenerating the code removes camera access for everyone who has paired. They’ll need to scan the new QR code to view the camera again.";
+"regenerate_pairing_alert_detail" = "Regenerating the code removes camera access for everyone who has paired. They’ll need to scan the new QR code to view the camera again.";
 "stop" = "Stop";
 "stop_camera_alert_message" = "Stopping the camera will disconnect all monitors.";
 "camera_not_registered" = "Camera is not registered. Please start the camera and try again.";
@@ -173,3 +173,12 @@
 "mock_connected_user" = "Dad";
 "mock_online_updated_recently" = "● Online ・ Updated 1s ago";
 "mock_online_only" = "● Online";
+
+"paired_monitors_title" = "People with access";
+"paired_monitors_revoke" = "Revoke access";
+"paired_monitors_revoke_title" = "Revoke access for %@?";
+"paired_monitors_revoke_message" = "This camera will disappear from their monitors. To view it again, they’ll need to scan the QR code.";
+"paired_monitors_empty" = "No one is paired with this camera";
+"paired_monitors_connected" = "Connected";
+"paired_monitors_load_failed" = "Couldn’t load the people with access.";
+"paired_monitors_invalid_response" = "Couldn’t read the server response.";

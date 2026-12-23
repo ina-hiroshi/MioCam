@@ -244,7 +244,7 @@ private struct CameraListRow: View {
             }
             
             VStack(alignment: .leading, spacing: 4) {
-                Text(link.cameraDeviceName)
+                Text(link.resolvedCameraName(deviceName: cameraStatus?.deviceName))
                     .font(.system(.body, design: .rounded))
                     .fontWeight(.medium)
                     .foregroundColor(.mioTextPrimary)

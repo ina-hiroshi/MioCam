@@ -17,24 +17,14 @@ import AVFoundation
 struct ConnectedMonitorInfo: Identifiable {
     let id: String           // sessionId
     let monitorUserId: String
+    let monitorDeviceId: String
     let displayName: String  // Apple IDのユーザー名
     let deviceName: String   // デバイス名
     var isAudioEnabled: Bool = false  // デフォルトOFF
-}
 
-/// ビデオ品質
-private enum VideoQuality {
-    case p1080p
-    case p720p
-}
-
-/// 帯域幅指標
-private struct BandwidthMetrics {
-    let availableBitrate: Int64  // bps
-    let averagePacketLossRate: Double  // 0.0-1.0
-    let averageRtt: Double  // ms
-    let averageFrameRate: Double  // fps
-    let sessionCount: Int
+    func isOlderSession(than sessionId: String, monitorUserId: String, monitorDeviceId: String) -> Bool {
+        id != sessionId && self.monitorUserId == monitorUserId && self.monitorDeviceId == monitorDeviceId
+    }
 }
 
 /// カメラ側の状態を管理するViewModel
@@ -46,6 +36,7 @@ class CameraViewModel: ObservableObject {
     @Published var isOnline: Bool = false
     @Published var batteryLevel: Int?
     @Published var connectedMonitorCount: Int = 0
+    @Published private(set) var pairedMonitors: [PairedMonitor] = []
     @Published var connectedMonitors: [ConnectedMonitorInfo] = []
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
@@ -55,6 +46,7 @@ class CameraViewModel: ObservableObject {
     
     /// 処理済みセッションIDを追跡（重複処理防止）
     private var processedSessionIds: Set<String> = []
+    private var incomingSessions: [String: SessionModel] = [:]
     private var processedRestartGenerations: [String: Int] = [:]
     
     private let cameraService = CameraFirestoreService.shared
@@ -251,30 +243,14 @@ class CameraViewModel: ObservableObject {
             return
         }
         processedSessionIds.insert(sessionId)
+        incomingSessions[sessionId] = session
+        defer { incomingSessions.removeValue(forKey: sessionId) }
         
-        // 同一ユーザーの既存セッションをクローズ（再接続時のゴースト蓄積防止）
-        let existingSessionsForUser = connectedMonitors.filter { $0.monitorUserId == session.monitorUserId && $0.id != sessionId }
-        for existing in existingSessionsForUser {
-            let oldSessionId = existing.id
-            iceCandidateListeners[oldSessionId]?.remove()
-            iceCandidateListeners.removeValue(forKey: oldSessionId)
-            webRTCService.closeSession(sessionId: oldSessionId)
-            connectedMonitors.removeAll { $0.id == oldSessionId }
-            processedSessionIds.remove(oldSessionId)
-            processedRestartGenerations.removeValue(forKey: oldSessionId)
-            Task.detached { [cameraId] in
-                try? await SignalingService.shared.updateSessionStatus(cameraId: cameraId, sessionId: oldSessionId, status: .disconnected)
-                try? await SignalingService.shared.deleteSession(cameraId: cameraId, sessionId: oldSessionId)
-            }
+        let olderSessions = connectedMonitors.filter {
+            $0.isOlderSession(than: sessionId, monitorUserId: session.monitorUserId, monitorDeviceId: session.monitorDeviceId)
         }
-        if !existingSessionsForUser.isEmpty {
-            let newCount = connectedMonitors.count
-            if connectedMonitorCount != newCount {
-                connectedMonitorCount = newCount
-                try? await cameraService.updateConnectedMonitorCount(cameraId: cameraId, count: newCount)
-            }
-        }
-        
+        closeMonitorSessions(ids: Set(olderSessions.map(\.id)), cameraId: cameraId, playSound: false)
+
         do {
             // カメラが停止中（省電力）の場合は再起動
             if !CameraCaptureService.shared.isRunning {
@@ -285,12 +261,19 @@ class CameraViewModel: ObservableObject {
                 WebRTCService.shared.updateVideoEncodingForAllSessions(for1080p: currentQuality == .p1080p)
             }
             
+            guard processedSessionIds.contains(sessionId) else { return }
+
             // 表示名を取得（セッションから取得、なければデバイス名を使用）
             let displayName = session.displayName ?? session.monitorDeviceName
             
             // WebRTCでOfferを処理してAnswerを生成
             try await webRTCService.handleIncomingSession(sessionId: sessionId, offer: offer, monitorUserId: session.monitorUserId)
             
+            guard processedSessionIds.contains(sessionId) else {
+                webRTCService.closeSession(sessionId: sessionId)
+                return
+            }
+
             // モニター側からのICE Candidatesを監視（カメラ側）
             let listener = signalingService.observeICECandidates(
                 cameraId: cameraId,
@@ -334,6 +317,7 @@ class CameraViewModel: ObservableObject {
             let monitorInfo = ConnectedMonitorInfo(
                 id: sessionId,
                 monitorUserId: session.monitorUserId,
+                monitorDeviceId: session.monitorDeviceId,
                 displayName: displayName,
                 deviceName: session.monitorDeviceName,
                 isAudioEnabled: isAudioEnabled
@@ -387,46 +371,7 @@ class CameraViewModel: ObservableObject {
                     // 削除されたセッション（Firestoreに存在しない）
                     let removedSessionIds = currentSessionIds.subtracting(firestoreSessionIds)
                     
-                    if !removedSessionIds.isEmpty {
-                        guard let cameraId = self?.cameraId else { return }
-                        
-                        // PeerConnectionをクローズ（ゴーストセッション蓄積防止）
-                        for sessionId in removedSessionIds {
-                            self?.iceCandidateListeners[sessionId]?.remove()
-                            self?.iceCandidateListeners.removeValue(forKey: sessionId)
-                            self?.webRTCService.closeSession(sessionId: sessionId)
-                        }
-                        
-                        // connectedMonitorsから削除されたセッションを削除
-                        self?.connectedMonitors.removeAll { removedSessionIds.contains($0.id) }
-                        
-                        // デバイス数を更新（値が変わった場合のみFirestoreを更新）
-                        let newCount = self?.connectedMonitors.count ?? 0
-                        let oldCount = self?.connectedMonitorCount ?? 0
-                        if oldCount != newCount {
-                            self?.connectedMonitorCount = newCount
-                            
-                            // Firestoreへの更新は非同期で実行
-                            Task.detached {
-                                try? await CameraFirestoreService.shared.updateConnectedMonitorCount(cameraId: cameraId, count: newCount)
-                            }
-                            
-                            // 接続数が0になったときのみカメラを停止し、切断音を再生（省電力化）
-                            if newCount == 0 {
-                                CameraCaptureService.shared.stopCapture()
-                                self?.playDisconnectionSound()
-                            }
-                        }
-                        
-                        // processedSessionIdsからも削除
-                        for sessionId in removedSessionIds {
-                            self?.processedSessionIds.remove(sessionId)
-                            self?.processedRestartGenerations.removeValue(forKey: sessionId)
-                        }
-                        
-                        // 帯域幅監視が品質を自動調整するため、ここでは調整しない
-                        // モニター数が変更されたことを帯域幅監視に通知するため、次回の更新を待つ
-                    }
+                    self?.closeMonitorSessions(ids: removedSessionIds, cameraId: cameraId, deleteFromFirestore: false)
                     
                     // モニター側からの音声 ON/OFF を Firestore 経由で反映
                     for session in sessions {
@@ -482,154 +427,6 @@ class CameraViewModel: ObservableObject {
     // MARK: - Quality Adjustment
     
     /// 帯域幅指標を集計
-    private func aggregateBandwidthMetrics(from stats: [String: RTCStatisticsReport]) -> BandwidthMetrics {
-        var totalAvailableBitrate: Int64 = 0
-        var totalPacketLoss: Double = 0
-        var totalRtt: Double = 0
-        var totalFrameRate: Double = 0
-        var activeSessionCount = 0
-        var sessionsWithBitrate = 0
-        var sessionsWithPacketLoss = 0
-        var sessionsWithRtt = 0
-        var sessionsWithFrameRate = 0
-        
-        for (_, report) in stats {
-            // availableOutgoingBitrate を取得（合計を使用）
-            if let candidateStats = report.statistics.values.first(where: { $0.type == "candidate-pair" }),
-               let availableBitrate = candidateStats.values["availableOutgoingBitrate"] as? NSNumber {
-                totalAvailableBitrate += availableBitrate.int64Value
-                sessionsWithBitrate += 1
-            }
-            
-            // packetLossRate を取得（outbound-rtpから取得、カメラ側は送信側）
-            if let outboundStats = report.statistics.values.first(where: { $0.type == "outbound-rtp" }),
-               let packetsLost = outboundStats.values["packetsLost"] as? NSNumber,
-               let packetsSent = outboundStats.values["packetsSent"] as? NSNumber,
-               packetsSent.intValue > 0 {
-                let lossRate = Double(packetsLost.intValue) / Double(packetsSent.intValue)
-                totalPacketLoss += lossRate
-                sessionsWithPacketLoss += 1
-            }
-            
-            // rtt を取得
-            if let candidateStats = report.statistics.values.first(where: { $0.type == "candidate-pair" }),
-               let rtt = candidateStats.values["currentRtt"] as? NSNumber {
-                totalRtt += rtt.doubleValue
-                sessionsWithRtt += 1
-            }
-            
-            // フレームレートを取得（outbound-rtpから取得）
-            if let outboundStats = report.statistics.values.first(where: { $0.type == "outbound-rtp" }) {
-                // framesPerSecond を直接取得（利用可能な場合）
-                if let framesPerSecond = outboundStats.values["framesPerSecond"] as? NSNumber {
-                    totalFrameRate += framesPerSecond.doubleValue
-                    sessionsWithFrameRate += 1
-                }
-                // framesPerSecondが取得できない場合、framesEncodedとtimestampから計算を試みる
-                // ただし、これは前回の統計情報との差分が必要なため、今回はframesPerSecondのみを使用
-            }
-            
-            activeSessionCount += 1
-        }
-        
-        // 帯域幅は合計を使用（各セッションの利用可能帯域幅の合計）
-        // 統計情報が取得できない場合は、デフォルトで十分な帯域幅があると仮定（10Mbps × セッション数）
-        let availableBitrate = sessionsWithBitrate > 0 ? totalAvailableBitrate : Int64(10_000_000) * Int64(activeSessionCount)
-        
-        // フレームレートは平均を使用（各セッションの平均フレームレートの平均）
-        // 統計情報が取得できない場合は、デフォルトで30fpsと仮定
-        let averageFrameRate = sessionsWithFrameRate > 0 ? totalFrameRate / Double(sessionsWithFrameRate) : 30.0
-        
-        return BandwidthMetrics(
-            availableBitrate: availableBitrate,
-            averagePacketLossRate: sessionsWithPacketLoss > 0 ? totalPacketLoss / Double(sessionsWithPacketLoss) : 0.0,
-            averageRtt: sessionsWithRtt > 0 ? totalRtt / Double(sessionsWithRtt) : 0.0,
-            averageFrameRate: averageFrameRate,
-            sessionCount: activeSessionCount
-        )
-    }
-    
-    /// 帯域幅に基づいて品質を判定
-    private func determineQuality(
-        bandwidthMetrics: BandwidthMetrics,
-        monitorCount: Int
-    ) -> VideoQuality {
-        // セッションがない場合はデフォルトで1080p
-        guard bandwidthMetrics.sessionCount > 0, monitorCount > 0 else {
-            return .p1080p
-        }
-        
-        // フレームレートチェック（ヒステリシス付き）
-        // 1080p → 720p: 15fps未満で切り替え（閾値緩和により1080p維持を優先）
-        // 720p → 1080p: 26fps以上で戻す（頻繁な切り替えを防ぐ）
-        if currentQuality == .p1080p && bandwidthMetrics.averageFrameRate < 15.0 {
-            // フレームレートが15fps未満の場合は解像度を下げる
-            return .p720p
-        } else if currentQuality == .p720p && bandwidthMetrics.averageFrameRate >= 26.0 {
-            // 720pから1080pに戻す条件: フレームレートが26fps以上かつ、2台以下接続
-            if monitorCount <= 2 {
-                return .p1080p
-            }
-            // 3台以上接続の場合は帯域幅もチェック（後続のロジックで判定）
-            // ここでは何も返さず、後続のロジックで判定される
-        }
-        
-        // 2台以下接続の場合は統計情報に関係なく1080p（フレームレートチェックは上で実施済み）
-        if monitorCount <= 2 {
-            return .p1080p
-        }
-        
-        // 3台以上接続の場合のみ帯域幅に応じて判定
-        // 1080pに必要な帯域幅: 4.5Mbps × 接続台数
-        let requiredBitrateFor1080p = Int64(4_500_000) * Int64(monitorCount)
-        
-        // 統計情報が取得できていない可能性がある場合（デフォルト値の10Mbps × セッション数）
-        // この場合は帯域幅に余裕があると仮定して720pを維持（安全側に倒す）
-        let defaultBitrate = Int64(10_000_000) * Int64(bandwidthMetrics.sessionCount)
-        let isUsingDefaultBitrate = bandwidthMetrics.availableBitrate >= defaultBitrate * 9 / 10
-        
-        // 現在の品質に応じたヒステリシス
-        let isCurrently1080p = currentQuality == .p1080p
-        
-        if isCurrently1080p {
-            // 1080p → 720p: 帯域幅が不足（必要帯域幅の90%未満）またはパケットロス率5%以上
-            // ただし、統計情報が取得できていない場合は720pに下げる（安全側に倒す）
-            if isUsingDefaultBitrate {
-                return .p720p
-            }
-            
-            let hasEnoughBandwidth = bandwidthMetrics.availableBitrate >= Int64(Double(requiredBitrateFor1080p) * 0.9)
-            // パケットロス率が取得できていない場合は0.0なので、条件を満たす
-            let hasLowPacketLoss = bandwidthMetrics.averagePacketLossRate < 0.05
-            // RTTが取得できていない場合は0.0なので、条件を満たす
-            let hasLowRtt = bandwidthMetrics.averageRtt < 200 && bandwidthMetrics.averageRtt > 0
-            
-            if hasEnoughBandwidth && hasLowPacketLoss && hasLowRtt {
-                return .p1080p
-            } else {
-                return .p720p
-            }
-        } else {
-            // 720p → 1080p: 帯域幅が十分（必要帯域幅の100%以上）かつパケットロス率5%以下
-            // 統計情報が取得できていない場合は720pを維持（安全側に倒す）
-            if isUsingDefaultBitrate {
-                return .p720p
-            }
-            
-            // 720pから1080pに上げる条件を緩和（100%以上、パケットロス5%以下、RTTは取得できていない場合は無視）
-            let hasEnoughBandwidth = bandwidthMetrics.availableBitrate >= requiredBitrateFor1080p
-            let hasLowPacketLoss = bandwidthMetrics.averagePacketLossRate < 0.05
-            // RTTが0の場合は統計情報が取得できていないと判断し、条件から除外
-            let hasLowRtt = bandwidthMetrics.averageRtt == 0 || bandwidthMetrics.averageRtt < 200
-            
-            if hasEnoughBandwidth && hasLowPacketLoss && hasLowRtt {
-                return .p1080p
-            } else {
-                return .p720p
-            }
-        }
-    }
-    
     // MARK: - Bandwidth Monitoring
     
     /// 帯域幅監視タスクを開始
@@ -654,33 +451,10 @@ class CameraViewModel: ObservableObject {
     private func updateQualityBasedOnBandwidth() async {
         // ゴーストクライアントをクリーンアップ（切断/失敗/クローズ状態で残っているPeerConnection）
         let closedGhostIds = webRTCService.closeGhostClients()
-        if !closedGhostIds.isEmpty, let cameraId = cameraId {
-            for sessionId in closedGhostIds {
-                iceCandidateListeners[sessionId]?.remove()
-                iceCandidateListeners.removeValue(forKey: sessionId)
-                connectedMonitors.removeAll { $0.id == sessionId }
-                processedSessionIds.remove(sessionId)
-                processedRestartGenerations.removeValue(forKey: sessionId)
-            }
-            let newCount = connectedMonitors.count
-            if connectedMonitorCount != newCount {
-                connectedMonitorCount = newCount
-                if newCount == 0 {
-                    CameraCaptureService.shared.stopCapture()
-                    playDisconnectionSound()
-                }
-                Task.detached { [cameraId, newCount] in
-                    try? await CameraFirestoreService.shared.updateConnectedMonitorCount(cameraId: cameraId, count: newCount)
-                }
-            }
-            for sessionId in closedGhostIds {
-                Task.detached { [cameraId] in
-                    try? await SignalingService.shared.updateSessionStatus(cameraId: cameraId, sessionId: sessionId, status: .disconnected)
-                    try? await SignalingService.shared.deleteSession(cameraId: cameraId, sessionId: sessionId)
-                }
-            }
+        if let cameraId {
+            closeMonitorSessions(ids: Set(closedGhostIds), cameraId: cameraId)
         }
-        
+
         // 接続台数が0の場合は前回の品質を維持（接続確立前は品質変更しない）
         guard connectedMonitorCount > 0 else {
             return
@@ -694,7 +468,10 @@ class CameraViewModel: ObservableObject {
         }
         
         // 全セッションの統計情報から帯域幅指標を集計
-        let metrics = aggregateBandwidthMetrics(from: stats)
+        let reports = stats.values.map { report in
+            report.statistics.mapValues { VideoStatistic(type: $0.type, values: $0.values) }
+        }
+        let metrics = VideoQualityPolicy.aggregateBandwidthMetrics(from: reports)
         
         // デバッグログ（開発時のみ）
         #if DEBUG
@@ -702,9 +479,10 @@ class CameraViewModel: ObservableObject {
         #endif
         
         // 品質判定
-        let targetQuality = determineQuality(
+        let targetQuality = VideoQualityPolicy.determineQuality(
             bandwidthMetrics: metrics,
-            monitorCount: connectedMonitorCount
+            monitorCount: connectedMonitorCount,
+            currentQuality: currentQuality
         )
         
         // 品質切り替えの頻度抑制: 連続して同じ判定が複数回出た場合のみ切り替え
@@ -787,37 +565,85 @@ class CameraViewModel: ObservableObject {
     
     /// ペアリングコードを再生成（未接続状態でも可能）
     func regeneratePairingCode() async {
-        guard let cameraId = cameraId else { return }
-        
+        guard let cameraId, !isLoading else { return }
         isLoading = true
         errorMessage = nil
-        
+        defer { isLoading = false }
+
+        let sessionIds = processedSessionIds.union(connectedMonitors.map(\.id))
         do {
-            // 接続中のセッションがある場合は終了
-            if !connectedMonitors.isEmpty {
-                webRTCService.closeAllSessions()
-                connectedMonitors.removeAll()
-                connectedMonitorCount = 0
-            }
-            
-            // 新しいペアリングコードを生成
-            let newCode = try await cameraService.regeneratePairingCode(cameraId: cameraId)
+            let newCode = try await MonitorLinkService.shared.regeneratePairingCode(cameraId: cameraId)
+            guard self.cameraId == cameraId else { return }
+            let ids = sessionIds.union(processedSessionIds).union(connectedMonitors.map(\.id))
+            closeMonitorSessions(ids: ids, cameraId: cameraId)
             pairingCode = newCode
-            
-            // 処理済みセッションをリセット
-            processedSessionIds.removeAll()
-            processedRestartGenerations.removeAll()
-            
-            // 接続モニター数をリセット
-            try await cameraService.updateConnectedMonitorCount(cameraId: cameraId, count: 0)
-            
+            pairedMonitors.removeAll()
         } catch {
             errorMessage = error.localizedDescription
         }
-        
-        isLoading = false
     }
-    
+
+    func loadPairedMonitors() async throws {
+        guard let cameraId else { return }
+        let monitors = try await MonitorLinkService.shared.listCameraMonitors(cameraId: cameraId)
+        guard self.cameraId == cameraId else { return }
+        pairedMonitors = monitors
+    }
+
+    func revokeMonitor(_ monitor: PairedMonitor) async throws {
+        guard let cameraId else { return }
+        let sessionIds = monitorSessionIds(for: monitor.id)
+        let code = try await MonitorLinkService.shared.revokeMonitor(cameraId: cameraId, monitorUserId: monitor.id)
+        guard self.cameraId == cameraId else { return }
+        pairingCode = code
+        let ids = sessionIds.union(monitorSessionIds(for: monitor.id))
+        closeMonitorSessions(ids: ids, cameraId: cameraId)
+        pairedMonitors.removeAll { $0.id == monitor.id }
+    }
+
+    private func monitorSessionIds(for userId: String) -> Set<String> {
+        let connectedIds = connectedMonitors.filter { $0.monitorUserId == userId }.map(\.id)
+        let incomingIds = incomingSessions.filter { $0.value.monitorUserId == userId }.keys
+        return Set(connectedIds).union(incomingIds)
+    }
+
+    private func closeMonitorSessions(
+        ids: Set<String>,
+        cameraId: String,
+        deleteFromFirestore: Bool = true,
+        playSound: Bool = true
+    ) {
+        guard !ids.isEmpty else { return }
+        for id in ids {
+            iceCandidateListeners.removeValue(forKey: id)?.remove()
+            webRTCService.closeSession(sessionId: id)
+            processedSessionIds.remove(id)
+            processedRestartGenerations.removeValue(forKey: id)
+        }
+        connectedMonitors.removeAll { ids.contains($0.id) }
+
+        let count = connectedMonitors.count
+        if connectedMonitorCount != count {
+            connectedMonitorCount = count
+            Task.detached {
+                try? await CameraFirestoreService.shared.updateConnectedMonitorCount(cameraId: cameraId, count: count)
+            }
+            if count == 0 {
+                CameraCaptureService.shared.stopCapture()
+                if playSound { playDisconnectionSound() }
+            }
+        }
+
+        if deleteFromFirestore {
+            for id in ids {
+                Task.detached {
+                    try? await SignalingService.shared.updateSessionStatus(cameraId: cameraId, sessionId: id, status: .disconnected)
+                    try? await SignalingService.shared.deleteSession(cameraId: cameraId, sessionId: id)
+                }
+            }
+        }
+    }
+
     /// カメラのデバイス名を更新（未接続状態でも可能）
     func updateDeviceName(_ newName: String) async {
         guard let cameraId = cameraId else {
@@ -833,8 +659,6 @@ class CameraViewModel: ObservableObject {
             // Firestoreのカメラドキュメントを更新
             try await cameraService.updateDeviceName(cameraId: cameraId, deviceName: newName)
             
-            // すべてのモニターリンクのcameraDeviceNameも更新
-            try await MonitorLinkService.shared.updateCameraDeviceName(cameraId: cameraId, deviceName: newName)
         } catch {
             errorMessage = "カメラ名の更新に失敗しました: \(error.localizedDescription)"
         }
@@ -946,48 +770,8 @@ extension CameraViewModel: WebRTCServiceDelegate {
                 print("WebRTC: ICEの復旧を待機 - \(sessionId)")
 
             case .closed:
-                // 接続が切断された場合、モニター数を減らす
-                guard let cameraId = cameraId else { return }
-                // PeerConnectionを確実にクローズ（ゴーストセッション蓄積防止）
-                webRTCService.closeSession(sessionId: sessionId)
-                
-                // ICE候補リスナーを停止
-                iceCandidateListeners[sessionId]?.remove()
-                iceCandidateListeners.removeValue(forKey: sessionId)
-                
-                // connectedMonitorsからセッションを削除
-                connectedMonitors.removeAll { $0.id == sessionId }
-                
-                // connectedMonitors.countを使用して同期を保つ
-                // 値が変わった場合のみFirestoreを更新（読み書きを最小限に）
-                let newCount = connectedMonitors.count
-                let oldCount = connectedMonitorCount
-                if oldCount != newCount {
-                    connectedMonitorCount = newCount
-                    
-                    // Firestoreへの更新は非同期で実行（UIの更新をブロックしない）
-                    Task.detached { [cameraId, newCount] in
-                        try? await CameraFirestoreService.shared.updateConnectedMonitorCount(cameraId: cameraId, count: newCount)
-                    }
-                    
-                    // 接続数が0になったときのみカメラを停止し、切断音を再生（省電力化）
-                    if newCount == 0 {
-                        CameraCaptureService.shared.stopCapture()
-                        playDisconnectionSound()
-                    }
-                }
-                
-                // processedSessionIdsからも確実に削除（再接続時に重複チェックでブロックされないように）
-                processedSessionIds.remove(sessionId)
-                processedRestartGenerations.removeValue(forKey: sessionId)
-                
-                // Firestoreのセッションを削除（ゴーストセッション蓄積防止）
-                Task.detached { [cameraId, sessionId] in
-                    try? await SignalingService.shared.updateSessionStatus(cameraId: cameraId, sessionId: sessionId, status: .disconnected)
-                    try? await SignalingService.shared.deleteSession(cameraId: cameraId, sessionId: sessionId)
-                }
-                
-                // 帯域幅監視が品質を自動調整するため、ここでは調整しない
+                guard let cameraId else { return }
+                closeMonitorSessions(ids: [sessionId], cameraId: cameraId)
             default:
                 break
             }

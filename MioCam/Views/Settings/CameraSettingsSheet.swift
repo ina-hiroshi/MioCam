@@ -61,6 +61,13 @@ struct CameraSettingsSheet: View {
                 }
                 
                 // 接続中モニター
+                Section {
+                    NavigationLink(String(localized: "paired_monitors_title")) {
+                        PairedMonitorsView(viewModel: viewModel)
+                    }
+                    .disabled(viewModel.cameraId == nil)
+                }
+
                 Section(header: Text(String(localized: "connected_monitors"))) {
                     if viewModel.connectedMonitors.isEmpty {
                         HStack {
