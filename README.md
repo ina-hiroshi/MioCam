@@ -64,17 +64,25 @@ open MioCam.xcodeproj
 
 TsureBen と共用の App Store Connect API キー（`../TsureBen/ios/.appstore.env`）を使い、1 コマンドで Archive から TestFlight アップロードまで実行できます。
 
-**前提:**
+アーカイブは自動署名で作成し、IPA は手動署名で書き出します。
+
+**前提**
+
 - [`../TsureBen/ios/.appstore.env`](../TsureBen/ios/.appstore.env) が設定済み
 - App Store Connect に `com.itoguchi.MioCam` の App レコードが存在
-- `xcodegen` がインストール済み
+- `xcodegen` と `python3` が利用可能
+- チーム `NUZ8XA844N` の配布用証明書と対応する秘密鍵がキーチェーンに登録済み
+- アプリとウィジェットの App Store 配布用プロファイルが Mac にインストール済み。既定の名前は `MioCam AppStore 20261223` と `MioCam Widgets AppStore 20261223`。名前はそれぞれ `MIOCAM_APP_PROFILE` と `MIOCAM_WIDGET_PROFILE` で指定できます。
 
 ```bash
-# 現在の VERSION（2.0.0）のままアップロード
+# 現在のバージョンのままアップロード
 ./scripts/upload-testflight.sh
 
 # マーケティングバージョンを指定してアップロード
-./scripts/upload-testflight.sh 2.0.1
+./scripts/upload-testflight.sh 3.0.0
+
+# IPA を build/export に書き出して終了
+./scripts/upload-testflight.sh --no-upload
 ```
 
 ビルド番号は `YYYYMMDDHHMM` 形式で自動生成されます（重複アップロード回避）。アップロード後、App Store Connect → MioCam → TestFlight で処理完了を確認してください。
