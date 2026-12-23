@@ -49,15 +49,28 @@ class AccountDeletionService {
         
         // 5. users/{userId} を削除
         let userRef = db.collection("users").document(userId)
+        try await deleteDocuments(in: userRef.collection("devices"))
         try await userRef.delete()
         
         // 6. UserDefaultsのカメラIDをクリア
         CameraFirestoreService.shared.clearSavedCameraIdForDeletion(ownerUserId: userId)
     }
     
-    /// カメラとそのサブコレクション（sessions, iceCandidates）を削除
+    private func deleteDocuments(in collection: CollectionReference) async throws {
+        while true {
+            let snapshot = try await collection.limit(to: 500).getDocuments()
+            guard !snapshot.documents.isEmpty else { return }
+            let batch = db.batch()
+            for document in snapshot.documents { batch.deleteDocument(document.reference) }
+            try await batch.commit()
+            if snapshot.documents.count < 500 { return }
+        }
+    }
+
+    /// カメラとそのサブコレクションを削除
     private func deleteCameraAndSubcollections(cameraId: String) async throws {
-        let sessionsRef = db.collection("cameras").document(cameraId).collection("sessions")
+        let cameraRef = db.collection("cameras").document(cameraId)
+        let sessionsRef = cameraRef.collection("sessions")
         let sessionsSnapshot = try await sessionsRef.getDocuments()
         
         for sessionDoc in sessionsSnapshot.documents {
@@ -80,6 +93,8 @@ class AccountDeletionService {
         }
         
         // カメラドキュメントを削除
-        try await db.collection("cameras").document(cameraId).delete()
+        try await deleteDocuments(in: cameraRef.collection("events"))
+        try await cameraRef.collection("controls").document("current").delete()
+        try await cameraRef.delete()
     }
 }

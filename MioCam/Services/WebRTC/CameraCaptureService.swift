@@ -57,7 +57,7 @@ class CameraCaptureService: NSObject, @unchecked Sendable {
     // MARK: - Public Methods
     
     /// カメラキャプチャを開始
-    func startCapture(position: AVCaptureDevice.Position = .back) async throws {
+    func startCapture(position: AVCaptureDevice.Position? = nil) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             sessionQueue.async { [weak self] in
                 guard let self = self else {
@@ -66,7 +66,9 @@ class CameraCaptureService: NSObject, @unchecked Sendable {
                 }
                 
                 do {
-                    try self.setupCaptureSession(position: position)
+                    if self.captureSession == nil {
+                        try self.setupCaptureSession(position: position ?? self.currentCameraPosition)
+                    }
                     self.captureSession?.startRunning()
                     continuation.resume()
                 } catch {
@@ -79,19 +81,114 @@ class CameraCaptureService: NSObject, @unchecked Sendable {
     /// カメラキャプチャを停止
     func stopCapture() {
         sessionQueue.async { [weak self] in
+            _ = self?.configureTorch(false)
             self?.captureSession?.stopRunning()
             self?.captureSession = nil
             self?.videoOutput = nil
         }
     }
     
-    /// カメラを切り替え（フロント/バック）
-    func switchCamera() async throws {
-        let newPosition: AVCaptureDevice.Position = currentCameraPosition == .back ? .front : .back
-        stopCapture()
-        try await startCapture(position: newPosition)
+    /// 同じセッションの映像入力を差し替える
+    func setFacing(_ position: AVCaptureDevice.Position) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            sessionQueue.async {
+                do {
+                    try self.replaceInput(position: position)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
     }
-    
+
+    var controlState: (facing: CameraFacing, torch: Bool, available: Bool) {
+        sessionQueue.sync {
+            let facing: CameraFacing = currentCameraPosition == .front ? .front : .back
+            let device = currentCameraDevice()
+            return (facing, device?.isTorchActive == true, facing == .back && device?.isTorchAvailable == true)
+        }
+    }
+
+    var isTorchAvailable: Bool {
+        controlState.available
+    }
+
+    @discardableResult
+    func setTorch(_ on: Bool) -> Bool {
+        sessionQueue.sync { configureTorch(on) }
+    }
+
+    private func configureTorch(_ on: Bool) -> Bool {
+        guard let device = currentCameraDevice(), device.hasTorch else { return false }
+        let mode: AVCaptureDevice.TorchMode = on && currentCameraPosition == .back ? .on : .off
+        guard device.isTorchModeSupported(mode) else { return device.isTorchActive }
+        do {
+            try device.lockForConfiguration()
+            device.torchMode = mode
+            device.unlockForConfiguration()
+        } catch {
+            print("ライトの設定エラー: \(error)")
+        }
+        return device.isTorchActive
+    }
+
+    private func replaceInput(position: AVCaptureDevice.Position) throws {
+        guard position != currentCameraPosition else { return }
+        guard let session = captureSession else {
+            currentCameraPosition = position
+            return
+        }
+        guard let previous = session.inputs.compactMap({ $0 as? AVCaptureDeviceInput }).first,
+              let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) else {
+            throw CameraCaptureError.cameraNotFound
+        }
+        let replacement = try AVCaptureDeviceInput(device: camera)
+        let preset = session.sessionPreset
+        let torchWasOn = previous.device.torchMode == .on
+        _ = configureTorch(false)
+        session.beginConfiguration()
+        session.removeInput(previous)
+        if session.canAddInput(replacement) { session.addInput(replacement) }
+        let canSwitch = session.inputs.contains(replacement) && session.canSetSessionPreset(preset)
+        if canSwitch {
+            session.sessionPreset = preset
+            session.commitConfiguration()
+            do {
+                // プリセット確定後の入力形式にフレームレートを設定する
+                try configureFrameRate(camera, frameRate: frameRate)
+                currentCameraPosition = position
+                return
+            } catch {
+                session.beginConfiguration()
+                restoreInput()
+                throw error
+            }
+        }
+        restoreInput()
+        throw CameraCaptureError.inputSetupFailed
+
+        func restoreInput() {
+            if session.inputs.contains(replacement) { session.removeInput(replacement) }
+            session.addInput(previous)
+            session.sessionPreset = preset
+            session.commitConfiguration()
+            try? configureFrameRate(previous.device, frameRate: frameRate)
+            if torchWasOn { _ = configureTorch(true) }
+        }
+    }
+
+    private func configureFrameRate(_ device: AVCaptureDevice, frameRate: Int32) throws {
+        try device.lockForConfiguration()
+        defer { device.unlockForConfiguration() }
+        guard device.activeFormat.videoSupportedFrameRateRanges.contains(where: {
+            $0.minFrameRate <= Double(frameRate) && Double(frameRate) <= $0.maxFrameRate
+        }) else { throw CameraCaptureError.setupFailed }
+        let duration = CMTime(value: 1, timescale: frameRate)
+        device.activeVideoMinFrameDuration = duration
+        device.activeVideoMaxFrameDuration = duration
+    }
+
     /// 解像度とフレームレートを更新（接続台数に応じて動的に変更）
     func updateQuality(preset: AVCaptureSession.Preset, frameRate: Int32) {
         sessionQueue.async { [weak self] in
@@ -107,19 +204,15 @@ class CameraCaptureService: NSObject, @unchecked Sendable {
                 self.sessionPreset = preset
             }
             
+            session.commitConfiguration()
+
             // フレームレート変更
             do {
-                try device.lockForConfiguration()
-                let targetFrameRate = CMTime(value: 1, timescale: frameRate)
-                device.activeVideoMinFrameDuration = targetFrameRate
-                device.activeVideoMaxFrameDuration = targetFrameRate
-                device.unlockForConfiguration()
+                try self.configureFrameRate(device, frameRate: frameRate)
                 self.frameRate = frameRate
             } catch {
                 print("フレームレート設定エラー: \(error)")
             }
-            
-            session.commitConfiguration()
         }
     }
     
@@ -135,6 +228,7 @@ class CameraCaptureService: NSObject, @unchecked Sendable {
     
     private func setupCaptureSession(position: AVCaptureDevice.Position) throws {
         let session = AVCaptureSession()
+        session.automaticallyConfiguresApplicationAudioSession = false
         session.beginConfiguration()
         
         // プリセット設定
@@ -168,14 +262,9 @@ class CameraCaptureService: NSObject, @unchecked Sendable {
         session.addOutput(output)
         
         // フレームレート設定
-        try camera.lockForConfiguration()
-        let targetFrameRate = CMTime(value: 1, timescale: frameRate)
-        camera.activeVideoMinFrameDuration = targetFrameRate
-        camera.activeVideoMaxFrameDuration = targetFrameRate
-        camera.unlockForConfiguration()
-        
         session.commitConfiguration()
-        
+        try configureFrameRate(camera, frameRate: frameRate)
+
         self.captureSession = session
         self.videoOutput = output
         self.currentCameraPosition = position

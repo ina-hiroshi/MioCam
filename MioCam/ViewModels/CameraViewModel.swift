@@ -40,6 +40,14 @@ class CameraViewModel: ObservableObject {
     @Published var connectedMonitors: [ConnectedMonitorInfo] = []
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
+    @Published private(set) var soundAlertsEnabled = true
+    @Published private(set) var batteryAlertsEnabled = true
+    @Published private(set) var soundscape: SoundscapeKind?
+    @Published private(set) var facing: CameraFacing = .back
+    @Published private(set) var isTorchOn = false
+
+    private let care = CameraCareCoordinator()
+    private var registration: UUID?
     
     /// 音声を許可済みのユーザーID（セッション中のみ保持）
     private var audioAllowedUserIds: Set<String> = []
@@ -74,15 +82,20 @@ class CameraViewModel: ObservableObject {
     
     init() {
         deviceName = UIDevice.current.name
-        setupBatteryMonitoring()
     }
     
     // MARK: - Camera Registration
     
     /// カメラを登録（既存カメラがあれば復元、なければ新規作成）
     func registerCamera(ownerUserId: String) async {
+        guard registration == nil else { return }
+        let registration = UUID()
+        self.registration = registration
         isLoading = true
         errorMessage = nil
+        defer {
+            if self.registration == registration { isLoading = false }
+        }
         
         do {
             let deviceModel = UIDevice.current.model
@@ -114,19 +127,29 @@ class CameraViewModel: ObservableObject {
                 )
             }
             
+            guard self.registration == registration else { return }
             cameraId = id
+            soundAlertsEnabled = true
+            batteryAlertsEnabled = true
+            facing = .back
+            soundscape = nil
+            isTorchOn = false
             
             // カメラ情報を取得
             if let camera = try await cameraService.getCamera(cameraId: id) {
+                guard self.registration == registration else { return }
                 pairingCode = camera.pairingCode
+                readCareSettings(camera)
                 // deviceNameも設定
                 if !camera.deviceName.isEmpty {
                     deviceName = camera.deviceName
                 }
             }
             
-            // カメラの状態監視を開始
-            startObservingCamera(cameraId: id)
+            if let deviceId = UIDevice.current.identifierForVendor?.uuidString {
+                try await cameraService.removeMonitorDevice(userId: ownerUserId, deviceId: deviceId)
+            }
+            guard self.registration == registration else { return }
             
             // 起動時に古い接続済みセッションとwaitingセッションをクリーンアップ（アプリクラッシュ時の残存セッションを削除）
             do {
@@ -140,6 +163,8 @@ class CameraViewModel: ObservableObject {
                 print("セッションクリーンアップエラー: \(error.localizedDescription)")
             }
             
+            guard self.registration == registration else { return }
+
             // WebRTCのローカルビデオトラックをセットアップ（セッション監視開始前に準備）
             webRTCService.setupLocalVideoTrack(captureService: CameraCaptureService.shared)
             
@@ -149,25 +174,22 @@ class CameraViewModel: ObservableObject {
             // WebRTCデリゲートを設定（Answer/ICE Candidate送信に必須。セッション監視開始前に設定）
             webRTCService.delegate = self
             
-            // 新規セッション（モニター接続）の監視を開始（WebRTC準備完了後）
-            startObservingSessions(cameraId: id)
-            
-            // 接続済みセッションの監視を開始（切断検知用）
-            startObservingConnectedSessions(cameraId: id)
-            
-            // バックグラウンドオーディオを開始
             backgroundAudioService.startForCameraMode()
-            
-            // プッシュ通知トークンを保存
-            if let cameraId = cameraId {
-                try? await PushNotificationService.shared.saveTokenToCamera(cameraId: cameraId)
+            setupBatteryMonitoring()
+            try await care.start(cameraId: id, facing: facing, soundAlertsEnabled: soundAlertsEnabled) { [weak self] in
+                let level = self?.currentBatteryLevel()
+                self?.lastReportedBatteryLevel = level
+                return level
             }
-            
-            // オンライン状態を更新
-            let initialBatteryLevel = currentBatteryLevel()
-            lastReportedBatteryLevel = initialBatteryLevel
-            await updateStatus(isOnline: true, batteryLevel: initialBatteryLevel)
-            
+            guard self.registration == registration else { return }
+
+            startObservingCamera(cameraId: id)
+            startObservingSessions(cameraId: id)
+            startObservingConnectedSessions(cameraId: id)
+
+            try? await PushNotificationService.shared.saveTokenToCamera(cameraId: id)
+            guard self.registration == registration else { return }
+
             // 初期品質を設定（1台想定で1080p/30fps）
             // 帯域幅監視が有効なため、初期は1080pで開始（帯域幅監視が自動調整する）
             currentQuality = .p1080p
@@ -180,21 +202,52 @@ class CameraViewModel: ObservableObject {
             startBandwidthMonitoring()
             
         } catch {
+            guard self.registration == registration else { return }
+            errorMessage = error.localizedDescription
+            stopCamera()
+        }
+    }
+
+    private func readCareSettings(_ camera: CameraModel) {
+        soundAlertsEnabled = camera.soundAlertsEnabled ?? true
+        batteryAlertsEnabled = camera.batteryAlertsEnabled ?? true
+        facing = camera.facing ?? .back
+        isTorchOn = camera.isTorchOn ?? false
+        soundscape = camera.soundscape
+        care.setSoundAlerts(soundAlertsEnabled)
+    }
+
+    func setSoundAlerts(_ enabled: Bool) async {
+        guard let cameraId = care.cameraId else { return }
+        if !enabled { care.setSoundAlerts(false) }
+        do {
+            try await cameraService.setAlerts(cameraId: cameraId, sound: enabled)
+        } catch {
+            if care.cameraId == cameraId { care.setSoundAlerts(soundAlertsEnabled) }
             errorMessage = error.localizedDescription
         }
-        
-        isLoading = false
     }
-    
+
+    func setBatteryAlerts(_ enabled: Bool) async {
+        guard let cameraId = care.cameraId else { return }
+        do {
+            try await cameraService.setAlerts(cameraId: cameraId, battery: enabled)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: - Camera Observation
     
     /// カメラの状態を監視開始
     private func startObservingCamera(cameraId: String) {
         cameraListener = cameraService.observeCamera(cameraId: cameraId) { [weak self] result in
             Task { @MainActor in
+                guard self?.care.cameraId == cameraId else { return }
                 switch result {
                 case .success(let camera):
                     if let camera = camera {
+                        self?.readCareSettings(camera)
                         self?.pairingCode = camera.pairingCode
                         self?.isOnline = camera.isOnline
                         self?.batteryLevel = camera.batteryLevel
@@ -254,7 +307,8 @@ class CameraViewModel: ObservableObject {
         do {
             // カメラが停止中（省電力）の場合は再起動
             if !CameraCaptureService.shared.isRunning {
-                try await CameraCaptureService.shared.startCapture(position: .back)
+                try await CameraCaptureService.shared.startCapture()
+                await care.captureStateChanged()
                 let preset: AVCaptureSession.Preset = currentQuality == .p1080p ? .hd1920x1080 : .hd1280x720
                 let frameRate: Int32 = 30
                 CameraCaptureService.shared.updateQuality(preset: preset, frameRate: frameRate)
@@ -631,6 +685,7 @@ class CameraViewModel: ObservableObject {
             // つなぎ直しでは直後に同じ端末が接続するので、撮影を止めない（止めると新しい接続の映像が出ない）
             if count == 0 && stopsCaptureWhenEmpty {
                 CameraCaptureService.shared.stopCapture()
+                Task { await care.captureStateChanged() }
                 playDisconnectionSound()
             }
         }
@@ -679,12 +734,12 @@ class CameraViewModel: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self = self else { return }
-                let currentLevel = self.currentBatteryLevel()
-                
-                // 前回の更新から5%以上の変化があった場合のみ更新
-                let batteryChanged = self.lastReportedBatteryLevel.map { abs($0 - currentLevel) >= self.batteryChangeThreshold } ?? true
-                
+                guard let self, self.care.cameraId != nil,
+                      let currentLevel = self.currentBatteryLevel() else { return }
+                let batteryChanged = self.lastReportedBatteryLevel.map {
+                    abs($0 - currentLevel) >= self.batteryChangeThreshold ||
+                        ($0 <= 20) != (currentLevel <= 20)
+                } ?? true
                 if batteryChanged {
                     self.lastReportedBatteryLevel = currentLevel
                     await self.updateStatus(isOnline: true, batteryLevel: currentLevel)
@@ -692,18 +747,26 @@ class CameraViewModel: ObservableObject {
             }
         }
     }
-    
-    private func currentBatteryLevel() -> Int {
+
+    private func currentBatteryLevel() -> Int? {
         let level = UIDevice.current.batteryLevel
-        if level < 0 {
-            return 100 // シミュレーターなど、バッテリー情報が取得できない場合
-        }
-        return Int(level * 100)
+        return level >= 0 ? Int(level * 100) : nil
     }
-    
+
     // MARK: - Cleanup
     
     func stopCamera() {
+        registration = nil
+        isLoading = false
+        let careWasActive = care.cameraId != nil
+        care.stop()
+        isTorchOn = false
+        soundscape = nil
+        if let batteryObserver {
+            NotificationCenter.default.removeObserver(batteryObserver)
+            self.batteryObserver = nil
+        }
+
         // 帯域幅監視を停止
         stopBandwidthMonitoring()
         
@@ -739,8 +802,19 @@ class CameraViewModel: ObservableObject {
         connectedMonitorCount = 0
         
         // オフライン状態に更新
-        Task {
-            await updateStatus(isOnline: false, batteryLevel: nil)
+        if let cameraId {
+            Task {
+                guard registration == nil else { return }
+                do {
+                    if careWasActive {
+                        try await cameraService.markCareCameraOffline(cameraId: cameraId)
+                    } else {
+                        try await cameraService.updateCameraStatus(cameraId: cameraId, isOnline: false, batteryLevel: nil)
+                    }
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
         }
     }
     

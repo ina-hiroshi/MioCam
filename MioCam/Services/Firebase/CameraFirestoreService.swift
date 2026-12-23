@@ -122,6 +122,45 @@ class CameraFirestoreService {
         try await db.collection("cameras").document(cameraId).updateData(updateData)
     }
     
+    func markCareCameraOffline(cameraId: String) async throws {
+        try await db.collection("cameras").document(cameraId).updateData([
+            "isOnline": false, "lastSeenAt": FieldValue.serverTimestamp(),
+            "isTorchOn": false, "isTorchAvailable": false, "soundscape": FieldValue.delete()
+        ])
+    }
+
+    func writeHeartbeat(cameraId: String, batteryLevel: Int?) async throws {
+        try await db.collection("cameras").document(cameraId).updateData([
+            "heartbeatAt": FieldValue.serverTimestamp(),
+            "lastSeenAt": FieldValue.serverTimestamp(),
+            "isOnline": true,
+            "batteryLevel": batteryLevel.map { $0 as Any } ?? FieldValue.delete()
+        ])
+    }
+
+    func writeControlState(cameraId: String, facing: CameraFacing, torch: Bool,
+                           torchAvailable: Bool, soundscape: SoundscapeKind?, volume: Double) async throws {
+        try await db.collection("cameras").document(cameraId).updateData([
+            "facing": facing.rawValue,
+            "isTorchOn": torch,
+            "isTorchAvailable": torchAvailable,
+            "soundscape": soundscape.map { $0.rawValue as Any } ?? FieldValue.delete(),
+            "soundscapeVolume": volume
+        ])
+    }
+
+    func setAlerts(cameraId: String, sound: Bool? = nil, battery: Bool? = nil) async throws {
+        var data: [String: Any] = [:]
+        if let sound { data["soundAlertsEnabled"] = sound }
+        if let battery { data["batteryAlertsEnabled"] = battery }
+        guard !data.isEmpty else { return }
+        try await db.collection("cameras").document(cameraId).updateData(data)
+    }
+
+    func removeMonitorDevice(userId: String, deviceId: String) async throws {
+        try await db.collection("users").document(userId).collection("devices").document(deviceId).delete()
+    }
+
     /// カメラのデバイス名を更新
     func updateDeviceName(cameraId: String, deviceName: String) async throws {
         try await db.collection("cameras").document(cameraId).updateData([
