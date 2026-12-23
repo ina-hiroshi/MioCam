@@ -9,22 +9,20 @@ import SwiftUI
 
 /// 起動引数 `-AppStoreScreenshot <id>` で表示する画面（App Store モックアップ順）
 enum AppStoreScreenshot: String, CaseIterable {
-    case qrCode = "qr_code"
-    case cameraSettings = "camera_settings"
-    case roleSelection = "role_selection"
-    case monitorList = "monitor_list"
     case liveNursery = "live_nursery"
     case liveLivingroom = "live_livingroom"
+    case widgetsHome = "widgets_home"
+    case widgetLarge = "widget_large"
+    case widgetsLock = "widgets_lock"
+    case records
+    case monitorList = "monitor_list"
+    case pairedPeople = "paired_people"
+    case qrCode = "qr_code"
+    case roleSelection = "role_selection"
 
     var outputFilename: String {
-        switch self {
-        case .qrCode: return "01_qr_code.png"
-        case .cameraSettings: return "02_camera_settings.png"
-        case .roleSelection: return "03_role_selection.png"
-        case .monitorList: return "04_monitor_list.png"
-        case .liveNursery: return "05_live_nursery.png"
-        case .liveLivingroom: return "06_live_livingroom.png"
-        }
+        let index = Self.allCases.firstIndex(of: self)! + 1
+        return String(format: "%02d_%@.png", index, rawValue)
     }
 }
 
@@ -54,30 +52,32 @@ struct AppStoreScreenshotHostView: View {
     var body: some View {
         Group {
             switch screen {
+            case .liveNursery, .liveLivingroom:
+                AppStoreMockLiveView(isLivingRoom: screen == .liveLivingroom)
+            case .widgetsHome, .widgetLarge, .widgetsLock:
+                AppStoreMockFeed(imageName: "AppStoreMockFeedLivingRoom", blurRadius: 26)
+                    .overlay(alignment: .top) {
+                        if screen == .widgetsLock {
+                            Text(verbatim: "9:41")
+                                .font(.largeTitle.weight(.semibold).monospacedDigit())
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .foregroundStyle(Color.mioTextPrimary)
+                                .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
+            case .records:
+                NavigationStack { AppStoreMockRecordsView() }
+            case .monitorList:
+                NavigationStack { AppStoreMockMonitorListView() }
+            case .pairedPeople:
+                NavigationStack { AppStoreMockPairedPeopleView() }
             case .qrCode:
                 AppStoreMockQRSheetView()
-            case .cameraSettings:
-                AppStoreMockCameraSettingsView()
             case .roleSelection:
-                NavigationStack {
-                    AppStoreMockRoleSelectionView()
-                }
-            case .monitorList:
-                NavigationStack {
-                    AppStoreMockMonitorListView()
-                }
-            case .liveNursery:
-                AppStoreMockLiveView()
-            case .liveLivingroom:
-                AppStoreMockLiveView(
-                    feedImageName: "AppStoreMockFeedLivingRoom",
-                    cameraName: AppStoreMockData.livingRoomCameraName
-                )
+                RoleSelectionView()
             }
         }
-        .environmentObject(AuthenticationService.shared)
-        .environmentObject(SubscriptionService.shared)
-        .environmentObject(ConsentService.shared)
-        .preferredColorScheme(.light)
+        .statusBarHidden(false)
     }
 }
