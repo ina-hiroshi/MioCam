@@ -6,6 +6,10 @@ struct LiveOverlay: View {
     @ObservedObject var viewModel: MonitorViewModel
     let cameraLink: MonitorLinkModel
     let onClose: () -> Void
+    var controlsVisible = true
+    var isLandscape = false
+
+    @Environment(\.openURL) private var openURL
 
     @State private var showingMore = false
     @State private var showingPhotoResult = false
@@ -15,19 +19,24 @@ struct LiveOverlay: View {
 
     private var camera: CameraModel? { viewModel.cameraStatuses[cameraLink.cameraId] }
 
+    private var showsLiveControls: Bool {
+        session.phase == .live && session.offlineMessage == nil && session.errorMessage == nil
+            && (session.videoTrack != nil || session.isAudioOnly)
+    }
+
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                if session.isAudioOnly {
-                    Color.mioPrimary
-                }
+        ZStack {
+            if session.isAudioOnly {
+                Color.mioPrimary
+            }
+            if controlsVisible {
                 LiveChrome(
                     cameraName: cameraLink.resolvedCameraName(deviceName: camera?.deviceName),
                     batteryLevel: camera?.batteryLevel,
                     isAudioOn: session.isCameraAudioEnabled && !session.isSpeakerMuted,
                     isMicActive: session.isMicActive,
-                    isPiPAvailable: session.isPiPAvailable,
-                    isLandscape: geometry.size.width > geometry.size.height,
+                    isPiPAvailable: session.isPiPAvailable && !session.isAudioOnly,
+                    isLandscape: isLandscape,
                     actions: LiveChromeActions(
                         close: { showingCloseConfirmation = true },
                         togglePiP: session.togglePiP,
@@ -35,29 +44,37 @@ struct LiveOverlay: View {
                         setMic: session.setMic,
                         savePhoto: savePhoto,
                         showMore: { showingMore = true }
-                    )
+                    ),
+                    showsLiveControls: showsLiveControls,
+                    showsPhoto: session.videoTrack != nil && !session.isAudioOnly
                 )
-                LiveStatusOverlay(session: session)
-                if showingSavedPhoto {
-                    Text(String(localized: "photo_saved", table: "Live"))
-                        .font(.body)
-                        .foregroundStyle(Color.mioTextPrimary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 12))
-                        .padding(12)
-                        .allowsHitTesting(false)
-                }
+            }
+            LiveStatusOverlay(session: session)
+                .padding(.top, showsLiveControls ? 0 : 44)
+            if showingSavedPhoto {
+                Text(String(localized: "photo_saved", table: "Live"))
+                    .font(.body)
+                    .foregroundStyle(Color.mioTextPrimary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(12)
+                    .allowsHitTesting(false)
             }
         }
         .sheet(isPresented: $showingMore) {
-            LiveMoreSheet(session: session, viewModel: viewModel, cameraLink: cameraLink)
+            LiveMoreSheet(session: session, viewModel: viewModel, cameraLink: cameraLink, onDisconnect: onClose)
         }
         .confirmationDialog(String(localized: "end_live", table: "Live"), isPresented: $showingCloseConfirmation) {
             Button(String(localized: "end", table: "Live"), role: .destructive, action: onClose)
         }
         .alert(photoMessage, isPresented: $showingPhotoResult) {
+            if case .denied = session.photoResult {
+                Button(String(localized: "open_settings", table: "Monitor")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            }
             Button(String(localized: "ok", table: "Live"), role: .cancel) {}
         }
     }

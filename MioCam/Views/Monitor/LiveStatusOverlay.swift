@@ -3,8 +3,14 @@ import SwiftUI
 struct LiveStatusOverlay: View {
     @ObservedObject var session: LiveSession
 
+    @MainActor
+    static func isRequired(for session: LiveSession) -> Bool {
+        session.phase != .live || session.isAudioOnly || session.offlineMessage != nil
+            || session.errorMessage != nil || (session.hasEverConnected && session.videoTrack == nil)
+    }
+
     var body: some View {
-        if session.phase != .live || session.isAudioOnly || session.offlineMessage != nil || session.errorMessage != nil {
+        if Self.isRequired(for: session) {
             ViewThatFits(in: .vertical) {
                 card.fixedSize(horizontal: false, vertical: true)
                 ScrollView { card.frame(maxWidth: .infinity) }
@@ -15,7 +21,9 @@ struct LiveStatusOverlay: View {
 
     private var card: some View {
         VStack(spacing: 12) {
-            if let message = session.offlineMessage ?? session.errorMessage {
+            if let message = session.offlineMessage {
+                Label(message, systemImage: "exclamationmark.circle")
+            } else if let message = session.errorMessage {
                 Label(message, systemImage: "exclamationmark.circle")
                 retryButton
             } else {
@@ -27,12 +35,14 @@ struct LiveStatusOverlay: View {
                 case .timedOut:
                     Label(String(localized: "timed_out", table: "Live"), systemImage: "clock")
                     retryButton
-                case .live:
+                case .live where session.isAudioOnly:
                     Label(String(localized: "audio_only_status", table: "Live"), systemImage: "waveform")
                     Button { session.setAudioOnly(false) } label: {
                         Text(String(localized: "restore_video", table: "Live")).frame(minHeight: 44)
                     }
                     .buttonStyle(.bordered)
+                case .live:
+                    ProgressView { Text(String(localized: "connecting", table: "Live")) }
                 }
             }
         }

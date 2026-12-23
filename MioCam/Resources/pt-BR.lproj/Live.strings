@@ -41,3 +41,4 @@
 "photo_saved" = "Foto salva no app Fotos";
 "photo_denied" = "Permita o acesso ao app Fotos para salvar a imagem";
 "photo_failed" = "Não foi possível salvar a foto";
+"show_controls" = "Mostrar controles";

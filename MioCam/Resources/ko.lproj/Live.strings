@@ -41,3 +41,4 @@
 "photo_saved" = "사진 앱에 저장했습니다";
 "photo_denied" = "사진을 저장하려면 사진 접근을 허용해 주세요";
 "photo_failed" = "사진을 저장하지 못했습니다";
+"show_controls" = "조작 버튼 표시";

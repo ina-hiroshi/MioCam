@@ -4,8 +4,10 @@ struct LiveMoreSheet: View {
     @ObservedObject var session: LiveSession
     @ObservedObject var viewModel: MonitorViewModel
     let cameraLink: MonitorLinkModel
+    let onDisconnect: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var showingCameraInformation = false
     @State private var selectedSound: SoundscapeKind = .lullaby
     @State private var volumeDraft: Double?
     @State private var pending: CameraControl?
@@ -23,6 +25,7 @@ struct LiveMoreSheet: View {
     private var canControl: Bool { camera?.heartbeatAt != nil && pending == nil }
 
     var body: some View {
+        let isCameraAudioEnabled = session.isCameraAudioEnabled
         NavigationStack {
             Form {
                 Section {
@@ -81,8 +84,8 @@ struct LiveMoreSheet: View {
                         Label(String(localized: "records", table: "Live"), systemImage: "chevron.right")
                             .frame(minHeight: 44)
                     }
-                    NavigationLink {
-                        cameraInformation
+                    Button {
+                        showingCameraInformation = true
                     } label: {
                         Text(String(localized: "camera_info", table: "Live")).frame(minHeight: 44)
                     }
@@ -106,6 +109,18 @@ struct LiveMoreSheet: View {
                 Button(String(localized: "ok", table: "Live"), role: .cancel) {}
             }
             .onChange(of: actual) { _ in acknowledge() }
+        }
+        .sheet(isPresented: $showingCameraInformation) {
+            MonitorSettingsSheet(
+                viewModel: viewModel,
+                cameraLink: cameraLink,
+                cameraInfo: camera,
+                isCameraAudioEnabled: isCameraAudioEnabled,
+                onCameraAudioEnabledChange: { enabled in
+                    Task { await session.setCameraAudio(enabled) }
+                },
+                onDisconnect: onDisconnect
+            )
         }
     }
 
@@ -160,20 +175,6 @@ struct LiveMoreSheet: View {
                 .frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.borderless)
-    }
-
-    private var cameraInformation: some View {
-        List {
-            Text(cameraLink.resolvedCameraName(deviceName: camera?.deviceName))
-            if let model = camera?.deviceModel { Text(model) }
-            if let version = camera?.osVersion { Text(version) }
-            if let battery = camera?.batteryLevel {
-                Text(String(format: String(localized: "battery", table: "Live"), battery))
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(Color.mioPrimary)
-        .navigationTitle(String(localized: "camera_info", table: "Live"))
     }
 
     private func request(_ update: (inout CameraControl) -> Void) {

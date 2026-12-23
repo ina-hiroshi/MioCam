@@ -41,3 +41,4 @@
 "photo_saved" = "Guardado en Fotos";
 "photo_denied" = "Permite el acceso a Fotos para guardar una imagen";
 "photo_failed" = "No se pudo guardar la foto";
+"show_controls" = "Mostrar controles";

@@ -41,3 +41,4 @@
 "photo_saved" = "写真に保存しました";
 "photo_denied" = "写真へのアクセスを許可してください";
 "photo_failed" = "写真を保存できませんでした";
+"show_controls" = "操作を表示";

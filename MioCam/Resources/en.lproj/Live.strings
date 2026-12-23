@@ -41,3 +41,4 @@
 "photo_saved" = "Saved to Photos";
 "photo_denied" = "Allow access to Photos to save a picture";
 "photo_failed" = "Couldn’t save the photo";
+"show_controls" = "Show controls";

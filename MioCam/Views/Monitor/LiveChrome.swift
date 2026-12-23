@@ -20,6 +20,8 @@ struct LiveChrome: View {
     let isPiPAvailable: Bool
     let isLandscape: Bool
     let actions: LiveChromeActions
+    var showsLiveControls = true
+    var showsPhoto = true
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
@@ -48,12 +50,15 @@ struct LiveChrome: View {
         .padding(.bottom, isLandscape ? 18 : 22)
         .foregroundStyle(Color.mioTextPrimary)
         .onChange(of: holdingMic) { if !$0 { actions.setMic(false) } }
+        .onChange(of: showsLiveControls) { if !$0 && isMicActive { actions.setMic(false) } }
         .onDisappear { if isMicActive { actions.setMic(false) } }
     }
 
     private var layout: some View {
         Group {
-            if typeSize.isAccessibilitySize {
+            if !showsLiveControls {
+                closeButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else if typeSize.isAccessibilitySize {
                 ScrollView {
                     VStack(spacing: 8) {
                         header
@@ -200,8 +205,10 @@ struct LiveChrome: View {
             .accessibilityValue(stateLabel(isMicActive))
             .accessibilityAction { actions.setMic(!isMicActive) }
 
-            Button(action: actions.savePhoto) {
-                control("camera", title: String(localized: "photo", table: "Live"))
+            if showsPhoto {
+                Button(action: actions.savePhoto) {
+                    control("camera", title: String(localized: "photo", table: "Live"))
+                }
             }
 
             Button(action: actions.showMore) {

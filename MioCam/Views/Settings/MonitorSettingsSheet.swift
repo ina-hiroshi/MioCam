@@ -29,6 +29,9 @@ struct MonitorSettingsSheet: View {
                     detail(String(localized: "camera_name"), cameraLink.resolvedCameraName(deviceName: cameraInfo?.deviceName))
                     if let camera = cameraInfo {
                         detail(String(localized: "device_model"), camera.deviceModel ?? String(localized: "unknown"))
+                        if let version = camera.osVersion {
+                            Text(version)
+                        }
                         detail(String(localized: "connection_status"), camera.isOnline ? String(localized: "online") : String(localized: "offline"))
                         if let batteryLevel = camera.batteryLevel {
                             detail(String(localized: "battery"), "\(batteryLevel)%")
@@ -163,43 +166,4 @@ struct MonitorSettingsSheet: View {
         onCameraAudioEnabledChange: { _ in }
     ) {}
         .environmentObject(AuthenticationService.shared)
-}
-
-extension View {
-    func monitorPhotoFeedback(
-        _ result: LiveSession.PhotoResult?,
-        onDismiss: @escaping () -> Void
-    ) -> some View {
-        modifier(MonitorPhotoFeedback(result: result, clearResult: onDismiss))
-    }
-}
-
-private struct MonitorPhotoFeedback: ViewModifier {
-    let result: LiveSession.PhotoResult?
-    let clearResult: () -> Void
-
-    @Environment(\.openURL) private var openURL
-
-    private var title: String {
-        switch result {
-        case .saved: String(localized: "photo_saved", table: "Monitor")
-        case .denied: String(localized: "photo_denied", table: "Monitor")
-        case .failed: String(localized: "photo_failed", table: "Monitor")
-        case nil: ""
-        }
-    }
-
-    func body(content: Content) -> some View {
-        content.alert(title, isPresented: Binding(
-            get: { result != nil },
-            set: { if !$0 { clearResult() } }
-        )) {
-            if case .denied = result {
-                Button(String(localized: "open_settings", table: "Monitor")) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-            }
-            Button(String(localized: "done"), role: .cancel) {}
-        }
-    }
 }
