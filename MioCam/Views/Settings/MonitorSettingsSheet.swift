@@ -24,55 +24,19 @@ struct MonitorSettingsSheet: View {
     
     var body: some View {
         NavigationStack {
-            List {
-                // カメラ情報
+            Form {
                 Section(header: Text(String(localized: "camera_info"))) {
-                    HStack {
-                        Text(String(localized: "camera_name"))
-                            .foregroundColor(.mioTextSecondary)
-                        Spacer()
-                        Text(cameraLink.resolvedCameraName(deviceName: cameraInfo?.deviceName))
-                            .foregroundColor(.mioTextPrimary)
-                    }
-                    
+                    detail(String(localized: "camera_name"), cameraLink.resolvedCameraName(deviceName: cameraInfo?.deviceName))
                     if let camera = cameraInfo {
-                        HStack {
-                            Text(String(localized: "device_model"))
-                                .foregroundColor(.mioTextSecondary)
-                            Spacer()
-                            Text(camera.deviceModel ?? String(localized: "unknown"))
-                                .foregroundColor(.mioTextPrimary)
-                        }
-                        
-                        HStack {
-                            Text(String(localized: "connection_status"))
-                                .foregroundColor(.mioTextSecondary)
-                            Spacer()
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(camera.isOnline ? Color.mioSuccess : Color.mioError)
-                                    .frame(width: 8, height: 8)
-                                Text(camera.isOnline ? String(localized: "online") : String(localized: "offline"))
-                                    .foregroundColor(camera.isOnline ? .mioSuccess : .mioError)
-                            }
-                        }
-                        
+                        detail(String(localized: "device_model"), camera.deviceModel ?? String(localized: "unknown"))
+                        detail(String(localized: "connection_status"), camera.isOnline ? String(localized: "online") : String(localized: "offline"))
                         if let batteryLevel = camera.batteryLevel {
-                            HStack {
-                                Text(String(localized: "battery"))
-                                    .foregroundColor(.mioTextSecondary)
-                                Spacer()
-                                HStack(spacing: 4) {
-                                    Image(systemName: BatteryDisplay.icon(level: batteryLevel))
-                                        .foregroundColor(BatteryDisplay.color(level: batteryLevel))
-                                    Text("\(batteryLevel)%")
-                                        .foregroundColor(BatteryDisplay.color(level: batteryLevel))
-                                }
-                            }
+                            detail(String(localized: "battery"), "\(batteryLevel)%")
                         }
                     }
                 }
-                
+                .listRowBackground(Color.mioSecondaryBg)
+
                 // カメラ音声
                 Section(header: Text(String(localized: "camera_audio"))) {
                     Toggle(isOn: Binding(
@@ -81,13 +45,15 @@ struct MonitorSettingsSheet: View {
                     )) {
                         HStack {
                             Image(systemName: isCameraAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                                .foregroundColor(isCameraAudioEnabled ? .mioAccent : .mioTextSecondary)
-                                .frame(width: 24)
+                                .foregroundColor(.mioTextPrimary)
+                                .accessibilityHidden(true)
                             Text(String(localized: "camera_audio_listen"))
+                                .frame(minHeight: 44)
                         }
                     }
                 }
-                
+                .listRowBackground(Color.mioSecondaryBg)
+
                 // 接続解除
                 Section {
                     Button(role: .destructive) {
@@ -97,30 +63,23 @@ struct MonitorSettingsSheet: View {
                             Spacer()
                             Text(String(localized: "disconnect_camera"))
                                 .fontWeight(.semibold)
+                                .frame(minHeight: 44)
                             Spacer()
                         }
                     }
                 }
-                
-                // アカウント情報
+                .listRowBackground(Color.mioSecondaryBg)
+
                 Section {
-                    HStack {
-                        Text(String(localized: "account"))
-                            .foregroundColor(.mioTextSecondary)
-                        Spacer()
-                        Text(authService.currentUser?.displayName ?? String(localized: "anonymous_user"))
-                            .foregroundColor(.mioTextSecondary)
-                    }
-                    
-                    HStack {
-                        Text(String(localized: "version"))
-                            .foregroundColor(.mioTextSecondary)
-                        Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")
-                            .foregroundColor(.mioTextSecondary)
-                    }
+                    detail(String(localized: "account"), authService.currentUser?.displayName ?? String(localized: "anonymous_user"))
+                    detail(String(localized: "version"), Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")
                 }
+                .listRowBackground(Color.mioSecondaryBg)
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.mioPrimary.ignoresSafeArea())
+            .foregroundStyle(Color.mioTextPrimary)
+            .tint(.mioTextPrimary)
             .navigationTitle(String(localized: "monitor_settings_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -128,10 +87,11 @@ struct MonitorSettingsSheet: View {
                     Button(String(localized: "done")) {
                         dismiss()
                     }
+                    .frame(minWidth: 44, minHeight: 44)
                 }
             }
         }
-        .alert(String(localized: "disconnect"), isPresented: $showDisconnectAlert) {
+        .confirmationDialog(String(localized: "disconnect"), isPresented: $showDisconnectAlert, titleVisibility: .visible) {
             Button(String(localized: "disconnect_button"), role: .destructive) {
                 disconnect()
             }
@@ -141,6 +101,22 @@ struct MonitorSettingsSheet: View {
         }
     }
     
+    private func detail(_ title: String, _ value: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(title)
+                Spacer(minLength: 12)
+                Text(value).fontWeight(.semibold)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                Text(value).fontWeight(.semibold)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     // MARK: - Actions
     
     private func disconnect() {
@@ -187,4 +163,43 @@ struct MonitorSettingsSheet: View {
         onCameraAudioEnabledChange: { _ in }
     ) {}
         .environmentObject(AuthenticationService.shared)
+}
+
+extension View {
+    func monitorPhotoFeedback(
+        _ result: LiveSession.PhotoResult?,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        modifier(MonitorPhotoFeedback(result: result, clearResult: onDismiss))
+    }
+}
+
+private struct MonitorPhotoFeedback: ViewModifier {
+    let result: LiveSession.PhotoResult?
+    let clearResult: () -> Void
+
+    @Environment(\.openURL) private var openURL
+
+    private var title: String {
+        switch result {
+        case .saved: String(localized: "photo_saved", table: "Monitor")
+        case .denied: String(localized: "photo_denied", table: "Monitor")
+        case .failed: String(localized: "photo_failed", table: "Monitor")
+        case nil: ""
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content.alert(title, isPresented: Binding(
+            get: { result != nil },
+            set: { if !$0 { clearResult() } }
+        )) {
+            if case .denied = result {
+                Button(String(localized: "open_settings", table: "Monitor")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            }
+            Button(String(localized: "done"), role: .cancel) {}
+        }
+    }
 }

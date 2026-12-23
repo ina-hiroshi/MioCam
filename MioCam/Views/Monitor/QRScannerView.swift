@@ -21,60 +21,34 @@ struct QRScannerView: View {
     
     var body: some View {
         NavigationStack {
-            ZStack {
-                // カメラプレビュー
-                if isScanning {
-                    QRCodeScannerRepresentable { code in
-                        handleScannedCode(code)
-                    }
-                    .ignoresSafeArea()
-                }
-                
-                // オーバーレイ
-                GeometryReader { geometry in
-                    let scanSize = min(geometry.size.width, geometry.size.height) * 0.6
-                    VStack {
-                        Spacer()
-                        
-                        RoundedRectangle(cornerRadius: 16)
-                            .stroke(Color.mioAccent, lineWidth: 3)
-                            .frame(width: scanSize, height: scanSize)
-                            .background(Color.clear)
-                        
-                        Spacer()
-                        
-                        VStack(spacing: 12) {
-                            Text(String(localized: "scan_qr_prompt"))
-                                .font(.system(.body, design: .rounded))
-                                .fontWeight(.medium)
-                                .foregroundColor(.white)
-                            
-                            Button {
-                                showManualEntry = true
-                            } label: {
-                                Text(String(localized: "code_manual_entry"))
-                                    .font(.system(.footnote))
-                                    .foregroundColor(.mioAccent)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 10)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .fill(Color.white.opacity(0.9))
-                                    )
-                            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ZStack {
+                        Color.mioSecondaryBg
+                        if isScanning && !showManualEntry {
+                            QRCodeScannerRepresentable(onScanned: handleScannedCode)
+                                .accessibilityHidden(true)
                         }
-                        .padding(.bottom, 16)
                     }
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                    Text(scannedMessage ?? String(localized: "scan_qr_prompt"))
+                        .font(.body)
+                    Button(String(localized: "code_manual_entry")) { showManualEntry = true }
+                        .frame(minHeight: 44)
                 }
+                .padding(16)
             }
-            .navigationTitle(String(localized: "qr_scan_title"))
+            .background(Color.mioPrimary.ignoresSafeArea())
+            .foregroundStyle(Color.mioTextPrimary)
+            .tint(.mioTextPrimary)
+            .navigationTitle(String(localized: "scan_qr", table: "Monitor"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "cancel")) {
-                        dismiss()
-                    }
-                    .foregroundColor(.white)
+                    Button(String(localized: "cancel")) { dismiss() }
+                        .frame(minWidth: 44, minHeight: 44)
                 }
             }
             .sheet(isPresented: $showManualEntry) {
@@ -110,69 +84,50 @@ struct QRScannerView: View {
     
     private var manualEntrySheet: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                Text(String(localized: "camera_pairing_info"))
-                    .font(.system(.body))
-                    .foregroundColor(.mioTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 16)
-                
-                VStack(spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(String(localized: "camera_id"))
-                            .font(.system(.caption))
-                            .foregroundColor(.mioTextSecondary)
-                        Text(String(localized: "camera_id_hint"))
-                            .font(.system(.caption2))
-                            .foregroundColor(.mioTextSecondary)
-                            .padding(.bottom, 4)
-                        TextField(String(localized: "camera_id_placeholder"), text: $manualCameraId)
-                            .textFieldStyle(.roundedBorder)
-                            .autocapitalization(.none)
-                            .autocorrectionDisabled()
-                    }
-                    .padding(.horizontal, 24)
-                    
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(String(localized: "pairing_code"))
-                            .font(.system(.caption))
-                            .foregroundColor(.mioTextSecondary)
-                        Text(String(localized: "pairing_code_hint"))
-                            .font(.system(.caption2))
-                            .foregroundColor(.mioTextSecondary)
-                            .padding(.bottom, 4)
-                        TextField(String(localized: "pairing_code_placeholder"), text: $manualPairingCode)
-                            .textFieldStyle(.roundedBorder)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                    }
-                    .padding(.horizontal, 24)
+            Form {
+                Section {
+                    Text(String(localized: "camera_pairing_info"))
                 }
-                
-                Button {
-                    guard !manualCameraId.isEmpty, !manualPairingCode.isEmpty else { return }
-                    showManualEntry = false
-                    onScanned(manualCameraId, manualPairingCode)
-                    dismiss()
-                } label: {
-                    Text(String(localized: "pairing"))
-                        .font(.system(.body, design: .rounded))
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.mioAccentSub)
-                        )
+                .listRowBackground(Color.mioSecondaryBg)
+                Section {
+                    TextField(String(localized: "camera_id_placeholder"), text: $manualCameraId)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .frame(minHeight: 44)
+                        .accessibilityLabel(String(localized: "camera_id"))
+                } header: {
+                    Text(String(localized: "camera_id"))
+                } footer: {
+                    Text(String(localized: "camera_id_hint"))
                 }
-                .padding(.horizontal, 24)
-                .disabled(manualCameraId.isEmpty || manualPairingCode.isEmpty)
-                
-                Spacer()
+                .listRowBackground(Color.mioSecondaryBg)
+                Section {
+                    TextField(String(localized: "pairing_code_placeholder"), text: $manualPairingCode)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .frame(minHeight: 44)
+                        .accessibilityLabel(String(localized: "pairing_code"))
+                } header: {
+                    Text(String(localized: "pairing_code"))
+                } footer: {
+                    Text(String(localized: "pairing_code_hint"))
+                }
+                .listRowBackground(Color.mioSecondaryBg)
+                Section {
+                    Button(String(localized: "pairing")) {
+                        showManualEntry = false
+                        onScanned(manualCameraId, manualPairingCode)
+                        dismiss()
+                    }
+                    .frame(minHeight: 44)
+                    .disabled(manualCameraId.isEmpty || manualPairingCode.isEmpty)
+                }
+                .listRowBackground(Color.mioSecondaryBg)
             }
+            .scrollContentBackground(.hidden)
             .background(Color.mioPrimary.ignoresSafeArea())
+            .foregroundStyle(Color.mioTextPrimary)
+            .tint(.mioTextPrimary)
             .navigationTitle(String(localized: "manual_entry_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -180,6 +135,7 @@ struct QRScannerView: View {
                     Button(String(localized: "cancel")) {
                         showManualEntry = false
                     }
+                    .frame(minWidth: 44, minHeight: 44)
                 }
             }
         }
@@ -197,11 +153,18 @@ struct QRCodeScannerRepresentable: UIViewControllerRepresentable {
         return vc
     }
     
-    func updateUIViewController(_ uiViewController: QRScannerViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: QRScannerViewController, context: Context) {
+        uiViewController.onScanned = onScanned
+    }
+
+    static func dismantleUIViewController(_ uiViewController: QRScannerViewController, coordinator: ()) {
+        uiViewController.stopCamera()
+    }
 }
 
 class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     var onScanned: ((String) -> Void)?
+    private let captureQueue = DispatchQueue(label: "MioCam.QRScanner")
     private var captureSession: AVCaptureSession?
     private var previewLayer: AVCaptureVideoPreviewLayer?
     
@@ -242,7 +205,7 @@ class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsD
         captureSession = session
         previewLayer = preview
         
-        DispatchQueue.global(qos: .userInitiated).async {
+        captureQueue.async {
             session.startRunning()
         }
     }
@@ -255,12 +218,15 @@ class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsD
         }
         
         // 1回だけコールバック
-        captureSession?.stopRunning()
-        onScanned?(value)
+        guard let callback = onScanned else { return }
+        stopCamera()
+        callback(value)
     }
     
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        captureSession?.stopRunning()
+    func stopCamera() {
+        onScanned = nil
+        guard let session = captureSession else { return }
+        captureSession = nil
+        captureQueue.async { session.stopRunning() }
     }
 }

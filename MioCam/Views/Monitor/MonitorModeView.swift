@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import FirebaseFirestore
 
 /// モニターモード画面
 struct MonitorModeView: View {
@@ -21,31 +22,32 @@ struct MonitorModeView: View {
     @State private var allowMonitorMainFlow = UserEngagementStore.shared.hasCompletedMonitorRoleOnboarding
     @State private var showMonitorOnboarding = false
     
+    @ObservedObject private var router = DeepLinkRouter.shared
+    @State private var didLoadCameras = false
+    @State private var showRecords = false
+
     var body: some View {
-        VStack(spacing: 24) {
-            if viewModel.isLoading || isPairing {
-                Spacer()
-                ProgressView(isPairing ? String(localized: "pairing_in_progress") : String(localized: "loading"))
-                    .foregroundColor(.mioTextSecondary)
-                Spacer()
-            } else if viewModel.pairedCameras.isEmpty {
-                emptyStateView
-            } else {
-                cameraListView
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.mioPrimary.ignoresSafeArea())
-        .navigationTitle(String(localized: "monitor_title"))
-        .navigationBarTitleDisplayMode(.inline)
+        cameraListView
+        .navigationTitle(String(localized: "cameras_title", table: "Monitor"))
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     showQRScanner = true
                 } label: {
                     Image(systemName: "qrcode.viewfinder")
-                        .foregroundColor(.mioAccent)
+                        .frame(minWidth: 44, minHeight: 44)
                 }
+                .accessibilityLabel(String(localized: "scan_qr", table: "Monitor"))
+            }
+        }
+        .foregroundStyle(Color.mioTextPrimary)
+        .onChange(of: router.pending) { _ in openPendingLink() }
+        .onChange(of: selectedCameraLink != nil) { _ in openPendingLink() }
+        .onChange(of: showRecords) { _ in openPendingLink() }
+        .onChange(of: showQRScanner) { _ in openPendingLink() }
+        .sheet(isPresented: $showRecords) {
+            NavigationStack {
+                RecordsView(viewModel: viewModel, cameraNames: cameraNames)
             }
         }
         .onAppear {
@@ -59,6 +61,8 @@ struct MonitorModeView: View {
             viewModel.isLoading = true
             await viewModel.loadPairedCameras(monitorUserId: userId)
             viewModel.startObservingPairedCameras(monitorUserId: userId)
+            didLoadCameras = viewModel.errorMessage == nil
+            openPendingLink()
         }
         .fullScreenCover(isPresented: $showMonitorOnboarding) {
             RoleOnboardingView(role: .monitor) {
@@ -101,7 +105,7 @@ struct MonitorModeView: View {
             }
         }
         .alert(String(localized: "error"), isPresented: .init(
-            get: { viewModel.errorMessage != nil },
+            get: { !showRecords && viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
         )) {
             Button("OK") { viewModel.errorMessage = nil }
@@ -111,50 +115,6 @@ struct MonitorModeView: View {
             }
         }
     }
-    
-    // MARK: - 空の状態
-    
-    private var emptyStateView: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            
-            Image(systemName: "qrcode.viewfinder")
-                .font(.system(size: 56))
-                .foregroundColor(.mioTextSecondary.opacity(0.5))
-            
-            Text(String(localized: "no_paired_cameras"))
-                .font(.system(.body, design: .rounded))
-                .foregroundColor(.mioTextSecondary)
-            
-            Text(String(localized: "scan_to_pair"))
-                .font(.system(.subheadline))
-                .foregroundColor(.mioTextSecondary.opacity(0.7))
-                .multilineTextAlignment(.center)
-            
-            Button {
-                showQRScanner = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "qrcode.viewfinder")
-                    Text(String(localized: "qr_scan_button"))
-                }
-                .font(.system(.body, design: .rounded))
-                .fontWeight(.semibold)
-                .foregroundColor(.white)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color.mioAccentSub)
-                )
-            }
-            .padding(.top, 8)
-            
-            Spacer()
-        }
-    }
-    
-    // MARK: - カメラ一覧
     
     /// 同じcameraIdの重複を排除（最も新しいpairedAtのリンクを優先）
     private var uniquePairedCameras: [MonitorLinkModel] {
@@ -167,33 +127,82 @@ struct MonitorModeView: View {
             }
     }
     
+    private var cameraNames: [String: String] {
+        Dictionary(uniqueKeysWithValues: uniquePairedCameras.map { link in
+            (link.cameraId, link.resolvedCameraName(deviceName: viewModel.cameraStatuses[link.cameraId]?.deviceName))
+        })
+    }
+
     private var cameraListView: some View {
-        ScrollView {
-            LazyVStack(spacing: 12) {
+        List {
+            Section {
+                if isPairing || viewModel.isLoading {
+                    ProgressView(isPairing ? String(localized: "pairing_in_progress") : String(localized: "loading"))
+                        .listRowBackground(Color.mioSecondaryBg)
+                } else if uniquePairedCameras.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(String(localized: "no_paired_cameras"))
+                        Button(String(localized: "scan_qr", table: "Monitor")) { showQRScanner = true }
+                            .frame(minHeight: 44)
+                    }
+                    .listRowBackground(Color.mioSecondaryBg)
+                }
                 ForEach(uniquePairedCameras, id: \.cameraId) { link in
-                    let cameraStatus = viewModel.cameraStatuses[link.cameraId]
-                    let isOnline = cameraStatus?.isOnline ?? false
-                    let canSelect = link.isActive && isOnline
-                    
+                    let status = viewModel.cameraStatuses[link.cameraId]
+                    let isOnline = link.isActive && status?.isOnline == true
                     Button {
-                        if canSelect {
-                            selectedCameraLink = link
-                        }
+                        selectedCameraLink = link
                     } label: {
-                        CameraListRow(
-                            link: link,
-                            cameraStatus: cameraStatus
+                        CameraRow(
+                            name: link.resolvedCameraName(deviceName: status?.deviceName),
+                            isOnline: isOnline,
+                            batteryLevel: status?.batteryLevel,
+                            latest: viewModel.latestEvents[link.cameraId],
+                            lastSeen: status?.lastSeenAt?.dateValue()
                         )
                     }
-                    .buttonStyle(PlainButtonStyle())
-                    .disabled(!canSelect)
+                    .buttonStyle(.plain)
+                    .disabled(!isOnline || isPairing)
+                    .listRowBackground(Color.mioSecondaryBg)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
+            Section {
+                Button {
+                    showRecords = true
+                } label: {
+                    HStack(spacing: 10) {
+                        Label(String(localized: "records_link", table: "Monitor"), systemImage: "list.bullet.rectangle")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 50)
+                }
+                .listRowBackground(Color.mioSecondaryBg)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.mioPrimary.ignoresSafeArea())
+        .tint(.mioTextPrimary)
+    }
+
+    private func openPendingLink() {
+        guard allowMonitorMainFlow, !showMonitorOnboarding, !showQRScanner,
+              selectedCameraLink == nil, !showRecords, let pending = router.pending else { return }
+        switch pending {
+        case .records:
+            router.pending = nil
+            showRecords = true
+        case .camera(let id):
+            guard didLoadCameras else { return }
+            router.pending = nil
+            selectedCameraLink = uniquePairedCameras.first { $0.cameraId == id && $0.isActive }
         }
     }
-    
+
     // MARK: - ペアリング処理
     
     private func pairCamera(cameraId: String, pairingCode: String) async {
@@ -215,77 +224,6 @@ struct MonitorModeView: View {
         isPairing = false
     }
 }
-
-// MARK: - カメラリスト行
-
-private struct CameraListRow: View {
-    let link: MonitorLinkModel
-    let cameraStatus: CameraModel?
-    
-    private var isOnline: Bool {
-        cameraStatus?.isOnline ?? false
-    }
-    
-    private var canSelect: Bool {
-        link.isActive && isOnline
-    }
-    
-    var body: some View {
-        HStack(spacing: 16) {
-            // アイコン
-            ZStack {
-                Circle()
-                    .fill(canSelect ? Color.mioAccent.opacity(0.15) : Color.mioTextSecondary.opacity(0.1))
-                    .frame(width: 48, height: 48)
-                
-                Image(systemName: isOnline ? "video.fill" : "video.slash.fill")
-                    .font(.system(size: 20))
-                    .foregroundColor(canSelect ? .mioAccent : .mioTextSecondary)
-            }
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text(link.resolvedCameraName(deviceName: cameraStatus?.deviceName))
-                    .font(.system(.body, design: .rounded))
-                    .fontWeight(.medium)
-                    .foregroundColor(.mioTextPrimary)
-                
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(isOnline ? Color.mioSuccess : Color.mioError)
-                        .frame(width: 6, height: 6)
-                    
-                    Text(isOnline ? String(localized: "online") : String(localized: "offline"))
-                        .font(.system(.caption))
-                        .foregroundColor(isOnline ? .mioSuccess : .mioError)
-                    
-                    if isOnline, let count = cameraStatus?.connectedMonitorCount {
-                        Text("・")
-                            .foregroundColor(.mioTextSecondary)
-                        Text(String(format: String(localized: "cameras_connected_format"), count))
-                            .font(.system(.caption))
-                            .foregroundColor(.mioTextSecondary)
-                    }
-                }
-            }
-            
-            Spacer()
-            
-            if canSelect {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.mioTextSecondary)
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.mioSecondaryBg)
-        )
-        .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
-    }
-}
-
 
 #Preview {
     NavigationStack {
