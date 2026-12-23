@@ -26,131 +26,134 @@ struct CameraSettingsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Button {
-                        showQRCode = true
-                    } label: {
-                        disclosure(String(localized: "show_qr", table: "Camera"))
-                    }
-                    .disabled(viewModel.pairingCode == nil)
-
-                    NavigationLink {
-                        PairedMonitorsView(viewModel: viewModel) { showQRCode = true }
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                Text(String(localized: "people", table: "Camera")).fixedSize()
-                                Spacer()
-                                peopleCount.fixedSize()
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(String(localized: "people", table: "Camera"))
-                                peopleCount
-                            }
+                Group {
+                    Section {
+                        Button {
+                            showQRCode = true
+                        } label: {
+                            disclosure(String(localized: "show_qr", table: "Camera"))
                         }
-                        .frame(minHeight: 44)
-                    }
-                    .disabled(viewModel.cameraId == nil)
+                        .disabled(viewModel.pairingCode == nil)
 
-                    Button {
-                        showRegeneratePairingCodeAlert = true
-                    } label: {
-                        disclosure(String(localized: "regenerate_code", table: "Camera"))
-                    }
-                    .disabled(viewModel.cameraId == nil)
-                }
-
-                Section {
-                    NavigationLink {
-                        cameraNameEditor
-                    } label: {
-                        infoRow(String(localized: "camera_name"), viewModel.deviceName)
-                            .frame(minHeight: 44)
-                    }
-                    .disabled(viewModel.cameraId == nil)
-                }
-
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        alertToggle(String(localized: "sound_alerts", table: "Camera"), isOn: Binding(
-                            get: { viewModel.soundAlertsEnabled },
-                            set: { enabled in Task { await viewModel.setSoundAlerts(enabled) } }
-                        ))
-
-                        Text(String(localized: "sound_privacy", table: "Camera"))
-                            .font(.subheadline)
-                    }
-
-                    alertToggle(String(localized: "battery_alerts", table: "Camera"), isOn: Binding(
-                        get: { viewModel.batteryAlertsEnabled },
-                        set: { enabled in Task { await viewModel.setBatteryAlerts(enabled) } }
-                    ))
-                }
-                .disabled(viewModel.cameraId == nil)
-
-                Section {
-                    Button(role: .destructive) {
-                        showStopCameraAlert = true
-                    } label: {
-                        Text(String(localized: "stop_camera", table: "Camera"))
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }
-                }
-
-                Section(header: Text(String(localized: "connected_monitors"))) {
-                    if viewModel.connectedMonitors.isEmpty {
-                        HStack {
-                            Image(systemName: "eye.slash")
-                                .foregroundStyle(Color.mioTextPrimary)
-                                .frame(width: 24)
-                            Text(String(localized: "no_connected_monitors"))
-                                .foregroundStyle(Color.mioTextPrimary)
-                        }
-                    } else {
-                        // ユーザー単位でグループ化（同じuserIdのモニターをまとめる）
-                        let groupedMonitors = Dictionary(grouping: viewModel.connectedMonitors) { $0.monitorUserId }
-                        
-                        ForEach(Array(groupedMonitors.keys.sorted()), id: \.self) { userId in
-                            if let monitors = groupedMonitors[userId],
-                               let firstMonitor = monitors.first {
-                                let isAudioEnabled = viewModel.connectedMonitors.first(where: { $0.monitorUserId == userId })?.isAudioEnabled ?? false
-                                
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Toggle(isOn: Binding(
-                                        get: { isAudioEnabled },
-                                        set: { viewModel.toggleAudioForUser(userId: userId, enabled: $0) }
-                                    )) {
-                                        Label(
-                                            firstMonitor.displayName,
-                                            systemImage: isAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
-                                        )
-                                    }
-                                    .frame(minHeight: 44)
-
-                                    // デバイス名を表示（複数ある場合は全て表示）
-                                    ForEach(monitors, id: \.id) { monitor in
-                                        Text(monitor.deviceName)
-                                            .font(.system(.caption))
-                                            .foregroundStyle(Color.mioTextPrimary)
-                                            .padding(.leading, 28)
-                                    }
+                        NavigationLink {
+                            PairedMonitorsView(viewModel: viewModel) { showQRCode = true }
+                        } label: {
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    Text(String(localized: "people", table: "Camera")).fixedSize()
+                                    Spacer()
+                                    peopleCount.fixedSize()
                                 }
-                                .padding(.vertical, 4)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(String(localized: "people", table: "Camera"))
+                                    peopleCount
+                                }
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .disabled(viewModel.cameraId == nil)
+
+                        Button {
+                            showRegeneratePairingCodeAlert = true
+                        } label: {
+                            disclosure(String(localized: "regenerate_code", table: "Camera"))
+                        }
+                        .disabled(viewModel.cameraId == nil)
+                    }
+
+                    Section {
+                        NavigationLink {
+                            cameraNameEditor
+                        } label: {
+                            infoRow(String(localized: "camera_name"), viewModel.deviceName)
+                                .frame(minHeight: 44)
+                        }
+                        .disabled(viewModel.cameraId == nil)
+                    }
+
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            alertToggle(String(localized: "sound_alerts", table: "Camera"), isOn: Binding(
+                                get: { viewModel.soundAlertsEnabled },
+                                set: { enabled in Task { await viewModel.setSoundAlerts(enabled) } }
+                            ))
+
+                            Text(String(localized: "sound_privacy", table: "Camera"))
+                                .font(.subheadline)
+                        }
+
+                        alertToggle(String(localized: "battery_alerts", table: "Camera"), isOn: Binding(
+                            get: { viewModel.batteryAlertsEnabled },
+                            set: { enabled in Task { await viewModel.setBatteryAlerts(enabled) } }
+                        ))
+                    }
+                    .disabled(viewModel.cameraId == nil)
+
+                    Section {
+                        Button(role: .destructive) {
+                            showStopCameraAlert = true
+                        } label: {
+                            Text(String(localized: "stop_camera", table: "Camera"))
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                    }
+
+                    Section(header: Text(String(localized: "connected_monitors"))) {
+                        if viewModel.connectedMonitors.isEmpty {
+                            HStack {
+                                Image(systemName: "eye.slash")
+                                    .foregroundStyle(Color.mioTextPrimary)
+                                    .frame(width: 24)
+                                Text(String(localized: "no_connected_monitors"))
+                                    .foregroundStyle(Color.mioTextPrimary)
+                            }
+                        } else {
+                            // ユーザー単位でグループ化（同じuserIdのモニターをまとめる）
+                            let groupedMonitors = Dictionary(grouping: viewModel.connectedMonitors) { $0.monitorUserId }
+                        
+                            ForEach(Array(groupedMonitors.keys.sorted()), id: \.self) { userId in
+                                if let monitors = groupedMonitors[userId],
+                                   let firstMonitor = monitors.first {
+                                    let isAudioEnabled = viewModel.connectedMonitors.first(where: { $0.monitorUserId == userId })?.isAudioEnabled ?? false
+                                
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Toggle(isOn: Binding(
+                                            get: { isAudioEnabled },
+                                            set: { viewModel.toggleAudioForUser(userId: userId, enabled: $0) }
+                                        )) {
+                                            Label(
+                                                firstMonitor.displayName,
+                                                systemImage: isAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill"
+                                            )
+                                        }
+                                        .frame(minHeight: 44)
+
+                                        // デバイス名を表示（複数ある場合は全て表示）
+                                        ForEach(monitors, id: \.id) { monitor in
+                                            Text(monitor.deviceName)
+                                                .font(.system(.caption))
+                                                .foregroundStyle(Color.mioTextPrimary)
+                                                .padding(.leading, 28)
+                                        }
+                                    }
+                                    .padding(.vertical, 4)
+                                }
                             }
                         }
                     }
-                }
                 
-                Section {
-                    infoRow(
-                        String(localized: "account"),
-                        authService.currentUser?.displayName ?? String(localized: "anonymous_user")
-                    )
-                    infoRow(
-                        String(localized: "version"),
-                        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-                    )
+                    Section {
+                        infoRow(
+                            String(localized: "account"),
+                            authService.currentUser?.displayName ?? String(localized: "anonymous_user")
+                        )
+                        infoRow(
+                            String(localized: "version"),
+                            Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+                        )
+                    }
                 }
+                .listRowBackground(Color.mioSecondaryBg)
             }
             .foregroundStyle(Color.mioTextPrimary)
             .scrollContentBackground(.hidden)
@@ -211,13 +214,16 @@ struct CameraSettingsSheet: View {
     
     private var cameraNameEditor: some View {
         Form {
-            TextField(String(localized: "camera_name_placeholder"), text: $cameraName)
-                .frame(minHeight: 44)
-                .onSubmit(saveCameraName)
-            Button(action: saveCameraName) {
-                Text(String(localized: "done")).frame(minWidth: 44, minHeight: 44)
+            Group {
+                TextField(String(localized: "camera_name_placeholder"), text: $cameraName)
+                    .frame(minHeight: 44)
+                    .onSubmit(saveCameraName)
+                Button(action: saveCameraName) {
+                    Text(String(localized: "done")).frame(minWidth: 44, minHeight: 44)
+                }
+                .disabled(cameraName.isEmpty)
             }
-            .disabled(cameraName.isEmpty)
+            .listRowBackground(Color.mioSecondaryBg)
         }
         .navigationTitle(String(localized: "camera_name"))
         .onAppear { cameraName = viewModel.deviceName }

@@ -28,71 +28,81 @@ struct LiveMoreSheet: View {
         let isCameraAudioEnabled = session.isCameraAudioEnabled
         NavigationStack {
             Form {
-                Section {
-                    Picker(selection: Binding(get: { actual.facing }, set: { facing in
-                        request {
-                            $0.facing = facing
-                            if facing == .front { $0.torch = false }
-                        }
-                    })) {
-                        Text(String(localized: "front", table: "Live")).tag(CameraFacing.front)
-                        Text(String(localized: "back", table: "Live")).tag(CameraFacing.back)
-                    } label: {
-                        Text(String(localized: "facing", table: "Live")).frame(minHeight: 44)
-                    }
-                    .disabled(!canControl)
-
-                    Toggle(isOn: Binding(get: { actual.torch }, set: { enabled in
-                        request { $0.torch = enabled }
-                    })) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(String(localized: "light", table: "Live"))
-                            if camera?.heartbeatAt != nil && camera?.isTorchAvailable != true {
-                                Text(camera?.facing == .front
-                                     ? String(localized: "light_back_only", table: "Live")
-                                     : String(localized: "light_unavailable", table: "Live"))
-                                    .font(.footnote)
+                Group {
+                    Section {
+                        Picker(selection: Binding(get: { actual.facing }, set: { facing in
+                            request {
+                                $0.facing = facing
+                                if facing == .front { $0.torch = false }
                             }
+                        })) {
+                            Text(String(localized: "front", table: "Live")).tag(CameraFacing.front)
+                            Text(String(localized: "back", table: "Live")).tag(CameraFacing.back)
+                        } label: {
+                            Text(String(localized: "facing", table: "Live")).frame(minHeight: 44)
                         }
-                        .frame(minHeight: 44)
-                    }
-                    .tint(Color.mioSuccess)
-                    .disabled(!canControl || camera?.isTorchAvailable != true)
+                        .disabled(!canControl)
 
-                    Toggle(isOn: Binding(get: { session.isAudioOnly }, set: { session.setAudioOnly($0) })) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(String(localized: "audio_only", table: "Live"))
-                            Text(String(localized: "audio_only_hint", table: "Live"))
-                                .font(.footnote).foregroundStyle(Color.mioTextSecondary)
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .tint(Color.mioSuccess)
-
-                    soundControls.disabled(!canControl)
-
-                    if camera != nil && camera?.heartbeatAt == nil {
-                        Text(String(localized: "update_camera", table: "Live")).font(.footnote)
-                    }
-                    if pending != nil {
-                        ProgressView { Text(String(localized: "applying", table: "Live")) }
-                    }
-                }
-
-                Section {
-                    Button {
-                        dismiss()
-                        DeepLinkRouter.shared.pending = .records
-                    } label: {
-                        Label(String(localized: "records", table: "Live"), systemImage: "chevron.right")
+                        Toggle(isOn: Binding(get: { actual.torch }, set: { enabled in
+                            request { $0.torch = enabled }
+                        })) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(localized: "light", table: "Live"))
+                                if camera?.heartbeatAt != nil && camera?.isTorchAvailable != true {
+                                    Text(camera?.facing == .front
+                                         ? String(localized: "light_back_only", table: "Live")
+                                         : String(localized: "light_unavailable", table: "Live"))
+                                        .font(.footnote)
+                                }
+                            }
                             .frame(minHeight: 44)
+                        }
+                        .tint(Color.mioSuccess)
+                        .disabled(!canControl || camera?.isTorchAvailable != true)
+
+                        Toggle(isOn: Binding(get: { session.isAudioOnly }, set: { session.setAudioOnly($0) })) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(localized: "audio_only", table: "Live"))
+                                Text(String(localized: "audio_only_hint", table: "Live"))
+                                    .font(.footnote).foregroundStyle(Color.mioTextSecondary)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .tint(Color.mioSuccess)
+
+                        soundControls.disabled(!canControl)
+
+                        if camera != nil && camera?.heartbeatAt == nil {
+                            Text(String(localized: "update_camera", table: "Live")).font(.footnote)
+                        }
+                        if pending != nil {
+                            ProgressView { Text(String(localized: "applying", table: "Live")) }
+                        }
                     }
-                    Button {
-                        showingCameraInformation = true
-                    } label: {
-                        Text(String(localized: "camera_info", table: "Live")).frame(minHeight: 44)
+
+                    Section {
+                        Button {
+                            dismiss()
+                            DeepLinkRouter.shared.pending = .records
+                        } label: {
+                            HStack {
+                                Text(String(localized: "records", table: "Live"))
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.mioTextSecondary)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        Button {
+                            showingCameraInformation = true
+                        } label: {
+                            Text(String(localized: "camera_info", table: "Live")).frame(minHeight: 44)
+                        }
                     }
                 }
+                .listRowBackground(Color.mioSecondaryBg)
             }
             .scrollContentBackground(.hidden)
             .background(Color.mioPrimary)
@@ -175,6 +185,8 @@ struct LiveMoreSheet: View {
             Text(actual.soundscape == nil
                  ? String(localized: "play", table: "Live")
                  : String(localized: "stop", table: "Live"))
+                .fontWeight(.semibold)
+                .foregroundStyle(canControl ? Color.mioAccentSub : Color.mioTextSecondary)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.borderless)

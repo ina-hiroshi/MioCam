@@ -52,6 +52,8 @@ struct LiveStatusOverlay: View {
         .tint(Color.mioTextPrimary)
         .padding(16)
         .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 20))
+        // 映像の上の部品なので、端末のライト・ダークに関係なく暗い見た目にする
+        .environment(\.colorScheme, .dark)
     }
 
     private var retryButton: some View {

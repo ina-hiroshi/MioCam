@@ -13,18 +13,21 @@ struct PairedMonitorsView: View {
 
     var body: some View {
         List {
-            Section {
-                people
-            }
-            if let onShowQRCode {
+            Group {
                 Section {
-                    Button(action: onShowQRCode) {
-                        Label(String(localized: "add_person", table: "Camera"), systemImage: "qrcode")
-                            .frame(minHeight: 44)
+                    people
+                }
+                if let onShowQRCode {
+                    Section {
+                        Button(action: onShowQRCode) {
+                            Label(String(localized: "add_person", table: "Camera"), systemImage: "qrcode")
+                                .frame(minHeight: 44)
+                        }
+                        .disabled(viewModel.pairingCode == nil)
                     }
-                    .disabled(viewModel.pairingCode == nil)
                 }
             }
+            .listRowBackground(Color.mioSecondaryBg)
         }
         .foregroundStyle(Color.mioTextPrimary)
         .scrollContentBackground(.hidden)
