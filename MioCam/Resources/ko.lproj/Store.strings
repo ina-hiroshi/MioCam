@@ -15,5 +15,5 @@
 "person_paired_november" = "11월 20일에 연결";
 "add_person" = "QR 코드를 표시해 사람 추가";
 "paired_people" = "시청할 수 있는 사람";
-"revoke" = "권한 취소";
+"revoke" = "해제";
 "lock_last_cry" = "울음소리 이후 %@";

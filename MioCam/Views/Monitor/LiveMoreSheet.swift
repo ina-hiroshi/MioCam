@@ -56,15 +56,18 @@ struct LiveMoreSheet: View {
                         }
                         .frame(minHeight: 44)
                     }
+                    .tint(Color.mioSuccess)
                     .disabled(!canControl || camera?.isTorchAvailable != true)
 
                     Toggle(isOn: Binding(get: { session.isAudioOnly }, set: { session.setAudioOnly($0) })) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(String(localized: "audio_only", table: "Live"))
-                            Text(String(localized: "audio_only_hint", table: "Live")).font(.footnote)
+                            Text(String(localized: "audio_only_hint", table: "Live"))
+                                .font(.footnote).foregroundStyle(Color.mioTextSecondary)
                         }
                         .frame(minHeight: 44)
                     }
+                    .tint(Color.mioSuccess)
 
                     soundControls.disabled(!canControl)
 
@@ -94,7 +97,7 @@ struct LiveMoreSheet: View {
             .scrollContentBackground(.hidden)
             .background(Color.mioPrimary)
             .foregroundStyle(Color.mioTextPrimary)
-            .tint(Color.mioTextPrimary)
+            .tint(Color.mioAccentSub)
             .navigationTitle(String(localized: "more", table: "Live"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

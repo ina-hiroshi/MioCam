@@ -8,6 +8,6 @@
 "battery_alerts" = "배터리 부족 알림";
 "stop_camera" = "카메라 중지";
 "add_person" = "QR 코드를 표시하여 사람 추가";
-"revoke" = "취소";
+"revoke" = "해제";
 "paired_on" = "%@에 페어링됨";
 "revoke_person" = "%@님의 시청 권한 취소";
