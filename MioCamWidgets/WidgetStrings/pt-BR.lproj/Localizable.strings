@@ -3,7 +3,7 @@
 "cry" = "Choro";
 "pet" = "Som do pet";
 "since_cry" = "Desde o último choro";
-"since_pet" = "Desde o último som do pet";
+"since_pet" = "Desde o último som";
 "minutes" = "%d min";
 "hours" = "%d h";
 "days" = "%d d";

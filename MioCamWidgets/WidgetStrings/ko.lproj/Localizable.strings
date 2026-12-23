@@ -2,8 +2,8 @@
 "living" = "거실";
 "cry" = "울음소리";
 "pet" = "반려동물 소리";
-"since_cry" = "마지막 울음소리 이후";
-"since_pet" = "마지막 반려동물 소리 이후";
+"since_cry" = "마지막 울음소리 후";
+"since_pet" = "마지막 반려동물 소리 후";
 "minutes" = "%d분";
 "hours" = "%d시간";
 "days" = "%d일";

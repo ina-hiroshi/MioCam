@@ -1,6 +1,6 @@
-"nursery_camera" = "아기방 카메라";
-"living_room_camera" = "거실 카메라";
-"entry_camera" = "현관 카메라";
+"nursery_camera" = "아기방";
+"living_room_camera" = "거실";
+"entry_camera" = "현관";
 "records_link" = "아기와 반려동물 울음 기록";
 "cameras" = "카메라";
 "scan_qr" = "QR 코드 스캔";

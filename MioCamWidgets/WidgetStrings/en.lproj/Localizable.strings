@@ -1,9 +1,9 @@
 "bedroom" = "Bedroom";
 "living" = "Living room";
 "cry" = "Crying";
-"pet" = "Animal sound";
+"pet" = "Pet sound";
 "since_cry" = "Since the last cry";
-"since_pet" = "Since the last animal sound";
+"since_pet" = "Since the last pet sound";
 "minutes" = "%d min";
 "hours" = "%d hr";
 "days" = "%d d";
@@ -24,7 +24,7 @@
 "connect" = "Open the app and connect a camera.";
 "inline" = "%1$@ · %3$@ · %2$@";
 "rect_cry" = "Last cry: %@";
-"rect_pet" = "Last animal sound: %@";
+"rect_pet" = "Last pet sound: %@";
 "title_care" = "Camera activity";
 "title_battery" = "Battery";
 "title_elapsed" = "Last sound";

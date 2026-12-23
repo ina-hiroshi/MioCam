@@ -1,9 +1,9 @@
 "bedroom" = "Dormitorio";
 "living" = "Sala";
 "cry" = "Llanto";
-"pet" = "Sonido de mascota";
+"pet" = "Mascota";
 "since_cry" = "Desde el último llanto";
-"since_pet" = "Desde el último sonido de mascota";
+"since_pet" = "Desde el último sonido";
 "minutes" = "%d min";
 "hours" = "%d h";
 "days" = "%d d";

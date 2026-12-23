@@ -1,6 +1,6 @@
-"nursery_camera" = "Nursery Camera";
-"living_room_camera" = "Living Room Camera";
-"entry_camera" = "Entryway Camera";
+"nursery_camera" = "Nursery";
+"living_room_camera" = "Living Room";
+"entry_camera" = "Entryway";
 "records_link" = "Crying & Pet Sound History";
 "cameras" = "Cameras";
 "scan_qr" = "Scan QR Code";

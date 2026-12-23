@@ -10,7 +10,7 @@
 "record_filter" = "Event type";
 "filter_all" = "All";
 "sound_cry" = "Crying";
-"sound_pet" = "Pet sounds";
+"sound_pet" = "Pet sound";
 "today" = "Today";
 "yesterday" = "Yesterday";
 "last_seen_format" = "Last seen %@";

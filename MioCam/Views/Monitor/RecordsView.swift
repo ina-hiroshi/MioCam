@@ -86,7 +86,6 @@ struct RecordsView: View {
 
 struct RecordNotificationsToggle: View {
     @Binding var isOn: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var status: String {
         isOn
@@ -95,19 +94,11 @@ struct RecordNotificationsToggle: View {
     }
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            ViewThatFits(in: .horizontal) {
-                if !typeSize.isAccessibilitySize {
-                    Label(status, systemImage: isOn ? "bell" : "bell.slash")
-                        .fixedSize()
-                }
-                Image(systemName: isOn ? "bell" : "bell.slash")
-            }
-            .font(.subheadline.weight(.semibold))
+        Button {
+            isOn.toggle()
+        } label: {
+            MioToolbarLabel(title: status, systemImage: isOn ? "bell" : "bell.slash")
         }
-        .toggleStyle(.button)
-        .tint(.mioTextPrimary)
-        .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel(String(localized: "notifications", table: "Monitor"))
         .accessibilityValue(status)
     }
@@ -241,6 +232,7 @@ struct RecordsList: View {
         return HStack(spacing: 10) {
             Image(systemName: event.kind.isPet ? "pawprint" : "drop")
                 .font(.title3)
+                .frame(minWidth: 26)
                 .foregroundStyle(event.kind.isPet ? Color.mioAccentSub : Color.mioAccent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {

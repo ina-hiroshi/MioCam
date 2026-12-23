@@ -35,7 +35,7 @@ struct CameraRow: View {
                     .foregroundStyle(isOnline ? Color.mioTextPrimary : Color.mioTextSecondary)
                 if isOnline, let batteryLevel, batteryLevel > 20 {
                     Text("\(Text(status).foregroundColor(.mioSuccess))\(detailSeparator)\(batteryText(batteryLevel))")
-                        .accessibilityLabel(batteryText(batteryLevel))
+                        .accessibilityLabel("\(status), \(batteryText(batteryLevel))")
                 } else {
                     Text(status)
                         .foregroundStyle(isOnline ? Color.mioSuccess : Color.mioTextSecondary)
@@ -49,7 +49,11 @@ struct CameraRow: View {
                 } else if isOnline {
                     if let batteryLevel, batteryLevel <= 20 {
                         let warning = String(localized: "battery_low", table: "Monitor")
-                        Label("\(batteryText(batteryLevel))\(detailSeparator)\(warning)", systemImage: BatteryDisplay.icon(level: batteryLevel))
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: BatteryDisplay.icon(level: batteryLevel))
+                            Text("\(batteryText(batteryLevel))\(detailSeparator)\(warning)")
+                        }
+                        .accessibilityElement(children: .ignore)
                             .foregroundStyle(Color.mioError)
                             .accessibilityLabel("\(batteryText(batteryLevel)), \(warning)")
                     }

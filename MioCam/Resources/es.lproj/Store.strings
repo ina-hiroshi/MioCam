@@ -1,6 +1,6 @@
-"nursery_camera" = "Cámara del cuarto del bebé";
-"living_room_camera" = "Cámara de la sala";
-"entry_camera" = "Cámara de la entrada";
+"nursery_camera" = "Bebé";
+"living_room_camera" = "Sala";
+"entry_camera" = "Entrada";
 "records_link" = "Historial de llantos y sonidos de mascotas";
 "cameras" = "Cámaras";
 "scan_qr" = "Escanear código QR";
