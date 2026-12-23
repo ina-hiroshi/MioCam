@@ -47,7 +47,10 @@ struct LiveChrome: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, isLandscape ? 18 : 22)
+        .padding(.top, isLandscape ? 20 : 0)
+        .padding(.bottom, isLandscape ? 20 : 22)
+        // 横向きは上下の余白をそろえる。下端の余白（ホームバー）は中央だけなので、右端の操作とは重ならない
+        .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .onChange(of: holdingMic) { if !$0 { actions.setMic(false) } }
@@ -71,7 +74,7 @@ struct LiveChrome: View {
                 HStack(spacing: 8) {
                     header.frame(maxHeight: .infinity, alignment: .top)
                     ViewThatFits(in: .vertical) {
-                        controlBar(vertical: true).fixedSize(horizontal: false, vertical: true)
+                        controlBar(vertical: true)
                         ScrollView { controlBar(vertical: true) }
                     }
                     .fixedSize(horizontal: true, vertical: false)
@@ -211,6 +214,8 @@ struct LiveChrome: View {
         }
         .buttonStyle(.plain)
         .padding(6)
+        // iPad で間隔が開きすぎないよう、iPhone の幅を上限にする
+        .frame(maxWidth: vertical ? nil : 420, maxHeight: vertical && isLandscape ? 420 : nil)
         .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 34)))
     }
 
@@ -238,7 +243,9 @@ struct LiveChrome: View {
             }
         }
         .contentShape(Circle())
-        .frame(maxWidth: isLandscape || typeSize.isAccessibilitySize ? nil : .infinity)
+        // 縦向きは幅、横向きは高さに均等に並べ、ボタンの間隔の感覚をそろえる
+        .frame(maxWidth: isLandscape || typeSize.isAccessibilitySize ? nil : .infinity,
+               maxHeight: isLandscape && !typeSize.isAccessibilitySize ? .infinity : nil)
     }
 
     private func stateLabel(_ enabled: Bool) -> String {
