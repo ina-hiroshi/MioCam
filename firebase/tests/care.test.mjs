@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {createHash, randomUUID} from "node:crypto";
 import {createRequire} from "node:module";
 import {test} from "node:test";
+import {setTimeout as delay} from "node:timers/promises";
 import {
   buildCareMessage, cameraNotices, collectRecipients, isHeartbeatStale,
 } from "../functions/lib/care.js";
@@ -136,6 +137,94 @@ test("イベントと操作は持ち主と有効なモニターだけが読め�
     await document(path, {uid: monitor, status: 403});
   }
   assert.deepEqual((await snapshot(widgetToken)).cameras, []);
+});
+
+test("旧形式の ID のリンクはウィジェットに出ない", async () => {
+  const {cameraId, monitor, pair} = await fixture();
+  await document(`monitorLinks/legacy-${cameraId}`, {method: "PATCH", fields: {
+    cameraId, monitorUserId: monitor, isActive: true, pairedAt: new Date(0),
+  }});
+  const {token: widgetToken} = await call("issueWidgetToken", monitor, {
+    deviceId: "widget",
+  });
+  assert.deepEqual((await snapshot(widgetToken)).cameras, []);
+  await pair();
+  assert.deepEqual((await snapshot(widgetToken)).cameras.map(({id}) => id),
+    [cameraId]);
+});
+
+test("取り消されたモニターはセッションを削除できる", async () => {
+  const {camera, owner, monitor, pair, revoke} = await fixture();
+  await pair();
+  const session = `${camera}/sessions/session`;
+  const candidate = `${session}/iceCandidates/candidate`;
+  const fields = {monitorUserId: monitor, pairingCode: code, status: "waiting"};
+  await document(session, {uid: monitor, method: "PATCH", fields});
+  const iceFields = {candidate: "candidate"};
+  await document(candidate, {uid: monitor, method: "PATCH", fields: iceFields});
+  await document(candidate, {uid: monitor});
+  await document(session, {uid: monitor});
+  await document(session, {uid: monitor, method: "PATCH", fields});
+
+  await revoke();
+  await document(session, {uid: monitor, status: 403});
+  await document(session, {uid: monitor, method: "PATCH", fields, status: 403});
+  await document(candidate, {uid: monitor, status: 403});
+  await document(candidate, {uid: monitor, method: "PATCH",
+    fields: iceFields, status: 403});
+  await document(candidate, {uid: monitor, method: "DELETE", status: 403});
+  await document(candidate, {uid: owner});
+  await document(session, {uid: owner});
+  await document(session, {uid: monitor, method: "DELETE"});
+  await document(session, {uid: owner, status: 404});
+});
+
+test("取り消しの再実行は今のコードを返して残ったセッションを切断する", async () => {
+  const {cameraId, camera, owner, monitor, pair, revoke} = await fixture();
+  await pair();
+  const session = `${camera}/sessions/remaining`;
+  const fields = {monitorUserId: monitor, pairingCode: code, status: "waiting"};
+  const first = await revoke();
+  assert.notEqual(first.pairingCode, code);
+  // 前回の切断処理でセッションが残った状態を作る。
+  await document(session, {method: "PATCH", fields});
+  assert.deepEqual(await revoke(), first);
+  assert.equal((await document(session)).fields.status.stringValue, "disconnected");
+
+  const current = await call("regeneratePairingCode", owner, {cameraId});
+  assert.notEqual(current.pairingCode, first.pairingCode);
+  await document(session, {method: "PATCH", fields});
+  assert.deepEqual(await revoke(), current);
+  assert.equal((await document(session)).fields.status.stringValue, "disconnected");
+});
+
+test("同じ FCM トークンを持つ古い端末文書を消す", async () => {
+  const uid = randomUUID();
+  const oldAccount = `users/${uid}-old/devices/device`;
+  const oldDevice = `users/${uid}/devices/old`;
+  const current = `users/${uid}/devices/current`;
+  const sharedToken = randomUUID();
+  const fields = {token: sharedToken, soundAlerts: true};
+  await document(oldAccount, {method: "PATCH",
+    fields: {...fields, updatedAt: new Date(1)}});
+  await serverWrite(current, uid, fields, "updatedAt");
+  // 古い時刻を持つイベントが後から処理されても現在の端末を残す。
+  await document(oldDevice, {uid, method: "PATCH",
+    fields: {...fields, updatedAt: new Date(2)}});
+
+  const deadline = Date.now() + 15_000;
+  for (const path of [oldAccount, oldDevice]) {
+    const url = `${firestore}/${path}`;
+    for (;;) {
+      const response = await fetch(url, {headers: {Authorization: "Bearer owner"}});
+      const body = await response.text();
+      if (response.status === 404) break;
+      assert.equal(response.status, 200, body);
+      assert.ok(Date.now() < deadline, `重複した端末文書が残っています: ${path}`);
+      await delay(100);
+    }
+  }
+  assert.equal((await document(current, {uid})).fields.token.stringValue, sharedToken);
 });
 
 test("操作は全項目と正しい値とサーバー時刻が必要", async () => {

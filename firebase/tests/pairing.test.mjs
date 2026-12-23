@@ -136,8 +136,11 @@ test("取り消したモニターだけがアクセスを失いコードが変�
   await document(camera, {uid: second});
   await assertSessionStatus(session("first"), "disconnected");
   await assertSessionStatus(session("second"), "waiting");
-  const missing = await call("revokeMonitor", owner, {
+  assert.deepEqual(await call("revokeMonitor", owner, {
     cameraId, monitorUserId: first,
+  }), {pairingCode});
+  const missing = await call("revokeMonitor", owner, {
+    cameraId, monitorUserId: `${first}-missing`,
   }, 404);
   assert.equal(missing.status, "NOT_FOUND");
   assert.equal((await document(camera)).fields.pairingCode.stringValue, pairingCode);

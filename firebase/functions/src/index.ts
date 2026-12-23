@@ -10,7 +10,8 @@ import {isDocumentId} from "./document-id";
 admin.initializeApp();
 
 export {issueWidgetToken, revokeWidgetToken, widgetSnapshot,
-  detectOfflineCameras, onCareEventCreated, onCareCameraUpdated} from "./care";
+  detectOfflineCameras, onCareEventCreated, onCareCameraUpdated,
+  onDeviceWritten} from "./care";
 
 const db = admin.firestore();
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -343,20 +344,24 @@ function newPairingCode(previous: unknown): string {
 }
 
 /**
- * 対象のセッションを切断する
+ * 対象のセッションを切断し、失敗をログに記録する。
  * @param {admin.firestore.Query} query 対象のセッションを検索するクエリ
  */
 async function disconnectSessions(query: admin.firestore.Query) {
-  const snapshot = await query.get();
-  const docs = snapshot.docs.filter((doc) =>
-    doc.get("status") !== "disconnected"
-  );
-  for (let i = 0; i < docs.length; i += BATCH_LIMIT) {
-    const batch = db.batch();
-    for (const doc of docs.slice(i, i + BATCH_LIMIT)) {
-      batch.update(doc.ref, {status: "disconnected"});
+  try {
+    const snapshot = await query.get();
+    const docs = snapshot.docs.filter((doc) =>
+      doc.get("status") !== "disconnected"
+    );
+    for (let i = 0; i < docs.length; i += BATCH_LIMIT) {
+      const batch = db.batch();
+      for (const doc of docs.slice(i, i + BATCH_LIMIT)) {
+        batch.update(doc.ref, {status: "disconnected"});
+      }
+      await batch.commit();
     }
-    await batch.commit();
+  } catch (error) {
+    console.error("セッションの切断に失敗しました", error);
   }
 }
 
@@ -405,10 +410,12 @@ export const revokeMonitor = onCall(
       }
       const link = db.collection("monitorLinks").doc(linkId);
       const linked = (await transaction.get(link)).data();
-      if (linked?.isActive !== true || linked.cameraId !== camera.id ||
-        linked.monitorUserId !== monitorUserId) {
-        throw new HttpsError("not-found", "有効なリンクがありません");
+      if (linked?.cameraId !== camera.id ||
+        linked.monitorUserId !== monitorUserId ||
+        typeof linked.isActive !== "boolean") {
+        throw new HttpsError("not-found", "リンクがありません");
       }
+      if (!linked.isActive) return {pairingCode: data.pairingCode};
       const pairingCode = newPairingCode(data.pairingCode);
       transaction.update(link, {isActive: false});
       transaction.update(camera, {pairingCode});

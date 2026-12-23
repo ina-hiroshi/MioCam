@@ -1,9 +1,12 @@
 import {createHash, randomBytes} from "crypto";
 import {getFirestore, FieldValue, Timestamp} from "firebase-admin/firestore";
-import type {DocumentData, DocumentReference} from "firebase-admin/firestore";
+import type {
+  DocumentData, DocumentReference, DocumentSnapshot,
+  QueryDocumentSnapshot,
+} from "firebase-admin/firestore";
 import {getMessaging} from "firebase-admin/messaging";
 import type {MulticastMessage} from "firebase-admin/messaging";
-import {onDocumentCreated, onDocumentUpdated} from
+import {onDocumentCreated, onDocumentUpdated, onDocumentWritten} from
   "firebase-functions/v2/firestore";
 import {onCall, onRequest, HttpsError} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
@@ -100,6 +103,17 @@ function isEventKind(kind: unknown): kind is EventKind {
   return kind === "cry" || kind === "bark" || kind === "meow";
 }
 
+/**
+ * 有効なリンクの文書 ID とフィールドが一致するかを確かめる。
+ * @param {QueryDocumentSnapshot} link 有効なリンクの検索結果
+ * @return {boolean} 文書 ID が正規の形式か
+ */
+function hasCanonicalLinkId(link: QueryDocumentSnapshot) {
+  const {monitorUserId, cameraId} = link.data();
+  return isDocumentId(monitorUserId) && isDocumentId(cameraId) &&
+    link.id === `${monitorUserId}_${cameraId}`;
+}
+
 export const widgetSnapshot = onRequest({region}, async (request, response) => {
   response.set("Cache-Control", "no-store");
   if (request.method !== "GET") {
@@ -122,12 +136,11 @@ export const widgetSnapshot = onRequest({region}, async (request, response) => {
   const cutoff = Timestamp.fromMillis(generatedAt - eventWindow);
   const links = await db.collection("monitorLinks")
     .where("monitorUserId", "==", uid).where("isActive", "==", true).get();
-  const sorted = links.docs.sort((a, b) =>
+  const sorted = links.docs.filter(hasCanonicalLinkId).sort((a, b) =>
     (millis(a.get("pairedAt")) ?? Infinity) -
     (millis(b.get("pairedAt")) ?? Infinity)
   );
-  const ids = new Set(sorted.map((link) => link.get("cameraId"))
-    .filter(isDocumentId));
+  const ids = new Set(sorted.map((link) => link.get("cameraId")));
   const cameras = await Promise.all([...ids].map(async (id) => {
     const ref = db.collection("cameras").doc(id);
     const camera = (await ref.get()).data();
@@ -271,8 +284,8 @@ async function sendCareNotice(
   const db = getFirestore();
   const links = await db.collection("monitorLinks")
     .where("cameraId", "==", cameraId).where("isActive", "==", true).get();
-  const uids = new Set(links.docs.map((link) => link.get("monitorUserId"))
-    .filter(isDocumentId));
+  const uids = new Set(links.docs.filter(hasCanonicalLinkId)
+    .map((link) => link.get("monitorUserId")));
   const devices = await Promise.all([...uids].map(async (uid) => {
     const snapshot = await db.collection("users").doc(uid)
       .collection("devices").get();
@@ -327,5 +340,50 @@ export const onCareCameraUpdated = onDocumentUpdated({
   const after = event.data.after.data();
   for (const notice of cameraNotices(before, after)) {
     await sendCareNotice(event.params.cameraId, after, notice);
+  }
+});
+
+/**
+ * 端末の登録時刻を取得する。旧文書は Firestore の更新時刻を使う。
+ * @param {DocumentSnapshot} device 端末文書
+ * @return {Timestamp | undefined} 端末の登録時刻
+ */
+function deviceUpdatedAt(device: DocumentSnapshot) {
+  const updatedAt = device.get("updatedAt");
+  return updatedAt instanceof Timestamp ? updatedAt : device.updateTime;
+}
+
+export const onDeviceWritten = onDocumentWritten({
+  document: "users/{uid}/devices/{deviceId}", region, retry: true,
+}, async (event) => {
+  const after = event.data?.after;
+  const token = after?.get("token");
+  if (!after || typeof token !== "string" || !token ||
+    token === event.data?.before.get("token")) return;
+
+  const db = after.ref.firestore;
+  const devices = await db.collectionGroup("devices")
+    .where("token", "==", token).get();
+  let survivor = after.ref;
+  for (const {ref} of devices.docs) {
+    if (ref.path === after.ref.path ||
+      !/^users\/[^/]+\/devices\/[^/]+$/.test(ref.path)) continue;
+
+    const remaining = await db.runTransaction(async (transaction) => {
+      const [source, other] = await transaction.getAll(survivor, ref);
+      if (source.get("token") !== token) return null;
+      if (other.get("token") !== token) return survivor;
+
+      const sourceAt = deviceUpdatedAt(source);
+      const otherAt = deviceUpdatedAt(other);
+      if (!sourceAt || !otherAt) return survivor;
+      // 同時刻なら文書パスで順序を決め、どちらのイベントでも同じ端末を残す。
+      const sourceIsOlder = sourceAt.isEqual(otherAt) ?
+        source.ref.path < other.ref.path : sourceAt < otherAt;
+      transaction.delete(sourceIsOlder ? source.ref : other.ref);
+      return sourceIsOlder ? ref : survivor;
+    });
+    if (!remaining) break;
+    survivor = remaining;
   }
 });
