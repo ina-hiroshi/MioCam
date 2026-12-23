@@ -50,14 +50,16 @@ struct AppStoreMockWidgetsView: View {
     }
 
     private func lockScreen(elapsed: String, battery: Int) -> some View {
-        let inline = WidgetCopy.string("inline", WidgetCopy.string("bedroom"),
+        let inline = WidgetCopy.string("inline", nursery.displayName,
                                        WidgetCopy.string("since_cry"), elapsed)
         let detail = String(
             format: String(localized: "lock_last_cry", table: "Store"),
             locale: Locale.current, elapsed
         )
         return VStack(spacing: 0) {
-            Label(inline, systemImage: "waveform")
+            Label(inline, systemImage: "drop")
+                .accessibilityLabel(WidgetCopy.string("inline", WidgetCopy.string("bedroom"),
+                                                      WidgetCopy.string("since_cry"), elapsed))
                 .font(.system(size: 17, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -81,13 +83,13 @@ struct AppStoreMockWidgetsView: View {
                 .background(.black.opacity(0.2), in: Circle())
                 .accessibilityLabel(WidgetCopy.string("battery", battery.formatted(.percent.scale(1))))
 
-                accessoryValue(elapsed, icon: "waveform")
+                accessoryValue(elapsed, icon: "drop")
                     .frame(width: 72, height: 72)
                     .background(.black.opacity(0.2), in: Circle())
                     .accessibilityLabel(detail)
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(nursery.name).font(.system(size: 13))
+                    Text(nursery.displayName).accessibilityLabel(nursery.name).font(.system(size: 13))
                     Text(detail).font(.system(size: 16, weight: .bold))
                     Spacer(minLength: 0)
                     WidgetWave(

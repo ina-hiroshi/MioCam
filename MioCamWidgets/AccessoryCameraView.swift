@@ -31,7 +31,8 @@ struct AccessoryCameraView: View {
         }
         return Group {
             if family == .accessoryInline {
-                Label([camera.name, text, seen].compactMap { $0 }.joined(separator: " · "), systemImage: icon)
+                Label([camera.displayName, text, seen].compactMap { $0 }.joined(separator: " · "), systemImage: icon)
+                    .accessibilityLabel([camera.name, text, seen].compactMap { $0 }.joined(separator: " · "))
             } else {
                 VStack(alignment: family == .accessoryRectangular ? .leading : .center, spacing: 2) {
                     Label(text, systemImage: icon)
@@ -70,17 +71,18 @@ struct AccessoryCameraView: View {
     private func voice(_ camera: WidgetCamera, event: WidgetEvent) -> some View {
         let elapsed = WidgetElapsed(event: event, at: entry.date).text
         let cry = event.kind == .cry
-        let icon = cry ? "waveform" : "pawprint"
+        let icon = cry ? "drop" : "pawprint"
         let lead = WidgetCopy.string(cry ? "since_cry" : "since_pet")
         let inline = WidgetCopy.string("inline", camera.name, lead, elapsed)
         let stale = entry.stale ? WidgetCopy.string("stale") : nil
         return Group {
             switch family {
             case .accessoryInline:
-                Label([inline, stale].compactMap { $0 }.joined(separator: " · "), systemImage: icon)
+                let visible = WidgetCopy.string("inline", camera.displayName, lead, elapsed)
+                Label([visible, stale].compactMap { $0 }.joined(separator: " · "), systemImage: icon)
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(camera.name).font(.caption)
+                    Text(camera.displayName).font(.caption)
                     Text(WidgetCopy.string(cry ? "rect_cry" : "rect_pet", elapsed))
                         .font(.headline).minimumScaleFactor(0.65).widgetAccentable()
                     if let stale {

@@ -69,9 +69,10 @@ struct WidgetWave: View {
     var body: some View {
         GeometryReader { geometry in
             let right = max(0, geometry.size.width - 5)
-            let half = geometry.size.height * 0.3
+            let width = max(0, right - 1.2)
+            let half = min(geometry.size.height * 0.3, width * 0.045)
             let peaks = CareTimeline.peaks(events: camera.events, endingAt: end,
-                                           width: Double(max(0, right - 1.2)), halfWidth: Double(half))
+                                           width: Double(width), halfWidth: Double(half), trailingClearance: 5)
                 .map { CareTimeline.Peak(center: $0.center + 1.2, kind: $0.kind) }
             let stroke = StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
             ZStack {
@@ -161,8 +162,9 @@ struct CareWidgetView: View {
 
     private func header(_ camera: WidgetCamera, battery: Bool = true) -> some View {
         HStack(spacing: 6) {
-            Text(camera.name).font(.system(size: detailSize * (standBy ? 22.0 / 12 : 13.0 / 12), weight: .semibold))
-                .lineLimit(1).layoutPriority(1)
+            Text(camera.displayName).accessibilityLabel(camera.name)
+                .font(.system(size: detailSize * (standBy ? 22.0 / 12 : 13.0 / 12), weight: .semibold))
+                .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
             if !camera.isOnline {
                 Image(systemName: "video.slash").font(.caption)
@@ -172,9 +174,9 @@ struct CareWidgetView: View {
                     WidgetBatteryIcon(level: level, large: standBy)
                     Text(level, format: .percent.scale(1)).monospacedDigit()
                 }
-                .font(.system(size: detailSize * (standBy ? 20.0 / 12 : 1), weight: .semibold))
+                .font(.system(size: detailSize, weight: .semibold))
                 .foregroundStyle(low ? palette.alert : palette.muted)
-                .lineLimit(1).minimumScaleFactor(0.65)
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 .accessibilityLabel(WidgetCopy.string(low ? "low" : "battery", level.formatted(.percent.scale(1))))
             }
         }
@@ -195,7 +197,7 @@ struct CareWidgetView: View {
                 let value = elapsed.unit.isEmpty
                     ? Text(elapsed.text).font(.system(size: unitSize * (standBy ? 2 : 1), weight: .bold, design: .rounded))
                     : Text(elapsed.number.formatted()).font(.system(size: heroSize * (standBy ? 84.0 / 38 : 1), weight: .bold, design: .rounded))
-                      + Text("\u{2009}" + elapsed.unit).font(.system(size: unitSize * (standBy ? 2 : 1), weight: .bold, design: .rounded))
+                      + Text("\u{200A}" + elapsed.unit).font(.system(size: unitSize * (standBy ? 2 : 1), weight: .bold, design: .rounded))
                 accent(AnyView(value.monospacedDigit().lineLimit(1).minimumScaleFactor(0.45)
                     .accessibilityLabel(elapsed.text)))
             } else {
@@ -297,13 +299,14 @@ struct CareWidgetView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text(camera.name).font(.system(size: detailSize * 13 / 12, weight: .semibold)).lineLimit(1)
+                    Text(camera.displayName).accessibilityLabel(camera.name)
+                        .font(.system(size: detailSize * 13 / 12, weight: .semibold)).lineLimit(1)
                     Spacer()
                     update
                 }
                 hero(camera).padding(.top, 6)
                 if stale { detail(WidgetCopy.string("stale")) }
-                Spacer(minLength: 4)
+                Spacer(minLength: 8)
                 lanes(height: 24)
             }
             .accessibilityElement(children: .combine)
@@ -326,11 +329,12 @@ struct CareWidgetView: View {
                 Rectangle().fill(palette.quiet).frame(height: 1).accessibilityHidden(true)
                 Link(destination: url) {
                     HStack(spacing: 8) {
-                        Image(systemName: cry ? "waveform" : "pawprint").font(.system(size: 19))
+                        Image(systemName: cry ? "drop" : "pawprint").font(.system(size: 19))
                             .foregroundStyle(cry ? palette.cry : palette.pet).frame(width: 22)
                             .accessibilityHidden(true)
                         Text(WidgetCopy.string(cry ? "cry" : "pet"))
-                        Text(record.camera.name).font(.system(size: detailSize * 13 / 12))
+                        Text(record.camera.displayName).accessibilityLabel(record.camera.name)
+                            .font(.system(size: detailSize * 13 / 12))
                             .foregroundStyle(palette.muted)
                         Spacer(minLength: 0)
                         Text(widgetTime(record.event.at)).fontWeight(.semibold).monospacedDigit()

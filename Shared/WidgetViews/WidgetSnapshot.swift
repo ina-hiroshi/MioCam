@@ -9,6 +9,12 @@ struct WidgetCamera: Codable, Identifiable {
     let lastEvent: WidgetEvent?
     let events: [WidgetEvent]
 
+    var displayName: String {
+        let suffix = "のカメラ"
+        guard name.hasSuffix(suffix), name.count > suffix.count else { return name }
+        return String(name.dropLast(suffix.count))
+    }
+
     var url: URL? {
         var components = URLComponents()
         components.scheme = "miocam"

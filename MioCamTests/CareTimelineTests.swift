@@ -26,6 +26,22 @@ final class CareTimelineTests: XCTestCase {
         XCTAssertEqual(peaks.last?.center, 89)
     }
 
+    func testSmallWidgetKeepsTheSamplePeaksSeparate() {
+        let peaks = CareTimeline.peaks(
+            events: [event(133 * 60, .cry), event(29 * 60, .cry)],
+            endingAt: end, width: 130, halfWidth: 5.85, trailingClearance: 5
+        )
+        XCTAssertEqual(peaks.count, 2)
+    }
+
+    func testLatestPeakEndsBeforeTheCurrentTimeDot() {
+        let peaks = CareTimeline.peaks(
+            events: [event(0, .cry)], endingAt: end, width: 130,
+            halfWidth: 6, trailingClearance: 5
+        )
+        XCTAssertEqual(peaks, [.init(center: 119, kind: .cry)])
+    }
+
     func testNoPeaksWhenThereIsNoRoomOrNoEvents() {
         XCTAssertTrue(CareTimeline.peaks(events: [event(0, .cry)], endingAt: end, width: 10, halfWidth: 9).isEmpty)
         XCTAssertTrue(CareTimeline.peaks(events: [], endingAt: end, width: 120, halfWidth: 9).isEmpty)
