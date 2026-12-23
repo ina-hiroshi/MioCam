@@ -34,3 +34,4 @@
 "camera_type" = "Camera";
 "camera_picker" = "Choose a camera";
 "camera_picker_description" = "Choose the camera to display.";
+"reselect_camera" = "Please select a camera again";

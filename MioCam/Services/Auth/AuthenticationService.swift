@@ -129,6 +129,13 @@ class AuthenticationService: NSObject, ObservableObject {
         isSigningOut = true
         defer { isSigningOut = false }
 
+        await cleanUpMonitorDevice(userId: userId)
+
+        guard auth.currentUser?.uid == userId else { return }
+        try auth.signOut()
+    }
+
+    private func cleanUpMonitorDevice(userId: String) async {
         // オフラインでも認証の終了が止まらないよう、後片付けを待つ時間に上限を設ける。
         let (completion, signal) = AsyncStream<Void>.makeStream()
         let cleanup = Task {
@@ -144,9 +151,6 @@ class AuthenticationService: NSObject, ObservableObject {
         for await _ in completion {}
         timeout.cancel()
         cleanup.cancel()
-
-        guard auth.currentUser?.uid == userId else { return }
-        try auth.signOut()
     }
 
     /// アカウントを削除（再認証必須。Sign in with Apple で取得した authorization を渡す）
@@ -166,6 +170,7 @@ class AuthenticationService: NSObject, ObservableObject {
         try await user.reauthenticate(with: credential)
 
         let userId = user.uid
+        await cleanUpMonitorDevice(userId: userId)
         try await AccountDeletionService.shared.deleteAllUserData(userId: userId)
         try await user.delete()
     }

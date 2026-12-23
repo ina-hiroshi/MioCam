@@ -53,6 +53,8 @@ class CameraViewModel: ObservableObject {
     private var audioAllowedUserIds: Set<String> = []
     
     /// 処理済みセッションIDを追跡（重複処理防止）
+    private var regeneratingCameraId: String?
+    private var revokingMonitorIds: Set<String> = []
     private var processedSessionIds: Set<String> = []
     private var incomingSessions: [String: SessionModel] = [:]
     private var processedRestartGenerations: [String: Int] = [:]
@@ -187,9 +189,6 @@ class CameraViewModel: ObservableObject {
             startObservingSessions(cameraId: id)
             startObservingConnectedSessions(cameraId: id)
 
-            try? await PushNotificationService.shared.saveTokenToCamera(cameraId: id)
-            guard self.registration == registration else { return }
-
             // 初期品質を設定（1台想定で1080p/30fps）
             // 帯域幅監視が有効なため、初期は1080pで開始（帯域幅監視が自動調整する）
             currentQuality = .p1080p
@@ -269,12 +268,15 @@ class CameraViewModel: ObservableObject {
     /// 新規セッション（モニター接続）を監視
     /// Firestoreスナップショットリスナーは初回で現在のwaitingセッションを返すため、observeNewSessionsのみで十分
     private func startObservingSessions(cameraId: String) {
+        let registration = self.registration
         sessionListener = signalingService.observeNewSessions(cameraId: cameraId) { [weak self] result in
             Task { @MainActor in
+                guard let self, self.registration == registration else { return }
                 switch result {
                 case .success(let sessions):
                     for session in sessions {
-                        await self?.handleNewSession(session, cameraId: cameraId)
+                        guard self.registration == registration else { return }
+                        await self.handleNewSession(session, cameraId: cameraId)
                     }
                 case .failure(let error):
                     print("セッション監視エラー: \(error.localizedDescription)")
@@ -285,7 +287,11 @@ class CameraViewModel: ObservableObject {
     
     /// 新しいセッション（モニター接続要求）を処理
     private func handleNewSession(_ session: SessionModel, cameraId: String) async {
-        guard let sessionId = session.id,
+        guard self.cameraId == cameraId,
+              regeneratingCameraId != cameraId,
+              !revokingMonitorIds.contains(session.monitorUserId),
+              let sessionId = session.id,
+              incomingSessions[sessionId] == nil,
               let offerDict = session.offer,
               let offer = RTCSessionDescription.from(dict: offerDict) else {
             return
@@ -414,8 +420,10 @@ class CameraViewModel: ObservableObject {
     /// 接続済みセッションの監視（切断検知用）
     /// 切断検知は webRTCService(_:didChangeState:for:) に委ねる
     private func startObservingConnectedSessions(cameraId: String) {
+        let registration = self.registration
         connectedSessionListener = signalingService.observeConnectedSessions(cameraId: cameraId) { [weak self] result in
             Task { @MainActor in
+                guard self?.registration == registration, registration != nil else { return }
                 switch result {
                 case .success(let sessions):
                     // 現在のconnectedMonitorsと比較して、削除されたセッションを検知
@@ -429,12 +437,12 @@ class CameraViewModel: ObservableObject {
                     
                     // モニター側からの音声 ON/OFF を Firestore 経由で反映
                     for session in sessions {
-                        guard let sessionId = session.id else { continue }
-                        self?.handleRestartOfferIfNeeded(session, sessionId: sessionId, cameraId: cameraId)
-                        let enabled = session.isAudioEnabled ?? false
-                        guard let index = self?.connectedMonitors.firstIndex(where: { $0.id == sessionId }) else {
+                        guard let sessionId = session.id,
+                              let index = self?.connectedMonitors.firstIndex(where: { $0.id == sessionId }) else {
                             continue
                         }
+                        self?.handleRestartOfferIfNeeded(session, sessionId: sessionId, cameraId: cameraId)
+                        let enabled = session.isAudioEnabled ?? false
                         let userId = self!.connectedMonitors[index].monitorUserId
                         let previous = self!.connectedMonitors[index].isAudioEnabled
                         guard previous != enabled else { continue }
@@ -467,9 +475,9 @@ class CameraViewModel: ObservableObject {
         processedRestartGenerations[sessionId] = generation
         Task { @MainActor in
             do {
-                let answer = try await webRTCService.handleRestartOffer(sessionId: sessionId, offer: offer)
-                guard processedRestartGenerations[sessionId] == generation else { return }
-                try await signalingService.setRestartAnswer(
+                let answer = try await self.webRTCService.handleRestartOffer(sessionId: sessionId, offer: offer)
+                guard self.processedRestartGenerations[sessionId] == generation else { return }
+                try await self.signalingService.setRestartAnswer(
                     cameraId: cameraId, sessionId: sessionId, answer: answer.toDict(), generation: generation
                 )
             } catch {
@@ -622,14 +630,17 @@ class CameraViewModel: ObservableObject {
         guard let cameraId, !isLoading else { return }
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        regeneratingCameraId = cameraId
+        defer {
+            regeneratingCameraId = nil
+            isLoading = false
+        }
 
-        let sessionIds = processedSessionIds.union(connectedMonitors.map(\.id))
+        let sessionIds = processedSessionIds.union(connectedMonitors.map(\.id)).union(incomingSessions.keys)
+        closeMonitorSessions(ids: sessionIds, cameraId: cameraId)
         do {
             let newCode = try await MonitorLinkService.shared.regeneratePairingCode(cameraId: cameraId)
             guard self.cameraId == cameraId else { return }
-            let ids = sessionIds.union(processedSessionIds).union(connectedMonitors.map(\.id))
-            closeMonitorSessions(ids: ids, cameraId: cameraId)
             pairingCode = newCode
             pairedMonitors.removeAll()
         } catch {
@@ -646,12 +657,13 @@ class CameraViewModel: ObservableObject {
 
     func revokeMonitor(_ monitor: PairedMonitor) async throws {
         guard let cameraId else { return }
-        let sessionIds = monitorSessionIds(for: monitor.id)
+        guard revokingMonitorIds.insert(monitor.id).inserted else { return }
+        defer { revokingMonitorIds.remove(monitor.id) }
+
+        closeMonitorSessions(ids: monitorSessionIds(for: monitor.id), cameraId: cameraId)
         let code = try await MonitorLinkService.shared.revokeMonitor(cameraId: cameraId, monitorUserId: monitor.id)
         guard self.cameraId == cameraId else { return }
         pairingCode = code
-        let ids = sessionIds.union(monitorSessionIds(for: monitor.id))
-        closeMonitorSessions(ids: ids, cameraId: cameraId)
         pairedMonitors.removeAll { $0.id == monitor.id }
     }
 
@@ -685,7 +697,7 @@ class CameraViewModel: ObservableObject {
             // つなぎ直しでは直後に同じ端末が接続するので、撮影を止めない（止めると新しい接続の映像が出ない）
             if count == 0 && stopsCaptureWhenEmpty {
                 CameraCaptureService.shared.stopCapture()
-                Task { await care.captureStateChanged() }
+                Task { await self.care.captureStateChanged() }
                 playDisconnectionSound()
             }
         }
@@ -862,10 +874,10 @@ extension CameraViewModel: WebRTCServiceDelegate {
             #if DEBUG
             print("Camera: ICE候補生成・送信 - \(candidate.sdp.prefix(100))")
             #endif
-            guard let cameraId = cameraId else { return }
+            guard let cameraId = self.cameraId, self.processedSessionIds.contains(sessionId) else { return }
             
             do {
-                try await signalingService.addICECandidate(
+                try await self.signalingService.addICECandidate(
                     cameraId: cameraId,
                     sessionId: sessionId,
                     candidate: candidate.sdp,
@@ -881,12 +893,10 @@ extension CameraViewModel: WebRTCServiceDelegate {
     
     nonisolated func webRTCService(_ service: WebRTCService, didGenerateAnswer sdp: RTCSessionDescription, for sessionId: String) {
         Task { @MainActor in
-            guard let cameraId = cameraId else {
-                return
-            }
+            guard let cameraId = self.cameraId, self.processedSessionIds.contains(sessionId) else { return }
             
             do {
-                try await signalingService.setAnswer(
+                try await self.signalingService.setAnswer(
                     cameraId: cameraId,
                     sessionId: sessionId,
                     answer: sdp.toDict()

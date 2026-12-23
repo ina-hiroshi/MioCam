@@ -78,6 +78,7 @@ class MonitorViewModel: ObservableObject {
                 guard let boundary else { return false }
                 return event.occurredAt >= boundary
             }
+            errorMessage = nil
             records = Self.mergeRecords([records, Array(page)])
             hasMoreRecords = merged.count > page.count || batches.contains { $0.count >= limit }
         } catch {

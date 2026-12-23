@@ -34,3 +34,4 @@
 "camera_type" = "カメラ";
 "camera_picker" = "カメラを選ぶ";
 "camera_picker_description" = "表示するカメラを選びます。";
+"reselect_camera" = "カメラを選び直してください";

@@ -10,7 +10,13 @@ struct CameraWidgetEntry: TimelineEntry {
     var stale = false
 
     var camera: WidgetCamera? {
-        snapshot?.cameras.first(where: { $0.id == cameraID }) ?? snapshot?.cameras.first
+        guard let cameraID else { return snapshot?.cameras.first }
+        return snapshot?.cameras.first(where: { $0.id == cameraID })
+    }
+
+    var unavailableMessageKey: String {
+        if snapshot != nil, cameraID != nil, camera == nil { return "reselect_camera" }
+        return stale ? "stale" : "connect"
     }
 
     static func sample(cameraID: String? = nil) -> CameraWidgetEntry {

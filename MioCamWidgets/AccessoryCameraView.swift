@@ -20,7 +20,7 @@ struct AccessoryCameraView: View {
                 status(camera, icon: "waveform", text: WidgetCopy.string("empty"))
             }
         } else {
-            Label(WidgetCopy.string(entry.stale ? "stale" : "connect"), systemImage: "video.slash")
+            Label(WidgetCopy.string(entry.unavailableMessageKey), systemImage: "video.slash")
                 .font(.caption2).minimumScaleFactor(0.55)
         }
     }

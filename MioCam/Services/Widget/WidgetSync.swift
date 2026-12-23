@@ -7,6 +7,7 @@ final class WidgetSync {
     static let shared = WidgetSync()
 
     private enum Operation: Equatable { case enable, disable }
+    private var credentialGeneration = UUID()
     private var pending: (id: UUID, operation: Operation, task: Task<Void, Never>)?
 
     private init() {}
@@ -16,6 +17,9 @@ final class WidgetSync {
     }
 
     func disable() async {
+        credentialGeneration = UUID()
+        KeychainWidgetCredential.delete()
+        reload()
         await enqueue(.disable)
     }
 
@@ -30,24 +34,27 @@ final class WidgetSync {
         }
         let previous = pending?.task
         let id = UUID()
+        let generation = credentialGeneration
         let task = Task {
             await previous?.value
-            await perform(operation)
+            await self.perform(operation, generation: generation)
         }
         pending = (id, operation, task)
         await task.value
         if pending?.id == id { pending = nil }
     }
 
-    private func perform(_ operation: Operation) async {
+    private func perform(_ operation: Operation, generation: UUID) async {
         let functions = Functions.functions(region: "asia-northeast1")
         switch operation {
         case .enable:
-            guard KeychainWidgetCredential.read() == nil,
+            guard generation == credentialGeneration,
+                  KeychainWidgetCredential.read() == nil,
                   let deviceID = UIDevice.current.identifierForVendor else { return }
             do {
                 let result = try await functions.httpsCallable("issueWidgetToken").call(["deviceId": deviceID.uuidString])
-                if let token = (result.data as? [String: Any])?["token"] as? String,
+                if generation == credentialGeneration,
+                   let token = (result.data as? [String: Any])?["token"] as? String,
                    KeychainWidgetCredential.save(token) {
                     reload()
                 }
@@ -55,8 +62,6 @@ final class WidgetSync {
                 print("ウィジェットのトークンを発行できませんでした")
             }
         case .disable:
-            KeychainWidgetCredential.delete()
-            reload()
             guard let deviceID = UIDevice.current.identifierForVendor else { return }
             do {
                 _ = try await functions.httpsCallable("revokeWidgetToken").call(["deviceId": deviceID.uuidString])

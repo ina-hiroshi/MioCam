@@ -87,15 +87,6 @@ class PushNotificationService: NSObject {
         return db.collection("users").document(userId).collection("devices").document(deviceID)
     }
 
-    /// FCMトークンをカメラドキュメントに保存
-    func saveTokenToCamera(cameraId: String) async throws {
-        // messaging.token()はStringを返す（Optionalではない）
-        let token = try await messaging.token()
-        
-        try await db.collection("cameras").document(cameraId).updateData([
-            "pushToken": token
-        ])
-    }
 }
 
 // MARK: - UNUserNotificationCenterDelegate

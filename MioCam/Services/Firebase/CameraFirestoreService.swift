@@ -68,7 +68,6 @@ class CameraFirestoreService {
             "deviceName": deviceName,
             "deviceModel": deviceModel ?? "",
             "osVersion": osVersion ?? "",
-            "pushToken": "",
             "isOnline": true,
             "lastSeenAt": FieldValue.serverTimestamp(),
             "createdAt": FieldValue.serverTimestamp(),
@@ -96,7 +95,11 @@ class CameraFirestoreService {
         }
         
         // オンライン状態に更新
-        try await updateCameraStatus(cameraId: cameraId, isOnline: true, batteryLevel: nil)
+        try await db.collection("cameras").document(cameraId).updateData([
+            "isOnline": true,
+            "lastSeenAt": FieldValue.serverTimestamp(),
+            "pushToken": FieldValue.delete()
+        ])
         
         // UserDefaultsに保存（念のため）
         saveCameraId(cameraId, ownerUserId: ownerUserId)

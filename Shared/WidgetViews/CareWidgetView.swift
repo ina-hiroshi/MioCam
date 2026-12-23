@@ -130,7 +130,13 @@ struct CareWidgetView: View {
     }
 
     private var cameras: [WidgetCamera] {
-        guard let main = snapshot.cameras.first(where: { $0.id == selectedID }) ?? snapshot.cameras.first else { return [] }
+        let main: WidgetCamera?
+        if let selectedID {
+            main = snapshot.cameras.first(where: { $0.id == selectedID })
+        } else {
+            main = snapshot.cameras.first
+        }
+        guard let main else { return [] }
         return [main] + Array(snapshot.cameras.filter { $0.id != main.id }.prefix(1))
     }
 
@@ -143,7 +149,7 @@ struct CareWidgetView: View {
                 case .large: large(camera)
                 }
             } else {
-                Text(WidgetCopy.string("connect")).font(.callout).minimumScaleFactor(0.65)
+                Text(WidgetCopy.string(selectedID == nil ? "connect" : "reselect_camera")).font(.callout).minimumScaleFactor(0.65)
             }
         }
         .foregroundStyle(palette.text)
