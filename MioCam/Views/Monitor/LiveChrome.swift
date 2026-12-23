@@ -23,7 +23,6 @@ struct LiveChrome: View {
     var showsLiveControls = true
     var showsPhoto = true
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -48,7 +47,8 @@ struct LiveChrome: View {
         }
         .padding(.horizontal, 12)
         .padding(.bottom, isLandscape ? 18 : 22)
-        .foregroundStyle(Color.mioTextPrimary)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .onChange(of: holdingMic) { if !$0 { actions.setMic(false) } }
         .onChange(of: showsLiveControls) { if !$0 && isMicActive { actions.setMic(false) } }
         .onDisappear { if isMicActive { actions.setMic(false) } }
@@ -131,7 +131,9 @@ struct LiveChrome: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8))
                                                   : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            Circle().fill(Color.mioError).frame(width: 8, height: 8)
+            Circle().fill(Color(red: 1, green: 90.0 / 255, blue: 79.0 / 255))
+                .frame(width: 8, height: 8)
+                .fixedSize()
                 .opacity(dimmed && !reduceMotion ? 0.4 : 1)
                 .task(id: reduceMotion) {
                     dimmed = false
@@ -143,7 +145,7 @@ struct LiveChrome: View {
                     }
                 }
             Text(displayName)
-                .font(.body.weight(.semibold))
+                .font(.callout.weight(.semibold))
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             battery
         }
@@ -163,28 +165,19 @@ struct LiveChrome: View {
     }
 
     @ViewBuilder private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        let button = Button(action: action) {
+        Button(action: action) {
             Image(systemName: symbol).font(.body)
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
+        .buttonStyle(.plain)
+        .background { surface(Circle()) }
         .accessibilityLabel(label)
-
-        if #available(iOS 26, *), !reduceTransparency {
-            button
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .background { Circle().fill(Color.mioPrimary.opacity(0.94)) }
-        } else {
-            button
-                .buttonStyle(.plain)
-                .background { surface(Circle()) }
-        }
     }
 
     private func controlBar(vertical: Bool) -> some View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 8))
-                              : AnyLayout(HStackLayout(alignment: .bottom, spacing: 8))
+                              : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 8))
         return layout {
             Button(action: actions.toggleAudio) {
                 control(isAudioOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
@@ -224,18 +217,19 @@ struct LiveChrome: View {
         VStack(spacing: isLandscape ? 0 : 4) {
             Image(systemName: symbol)
                 .font(talk ? .title2 : .body)
-                .frame(minWidth: talk ? 72 : 44, minHeight: talk ? (isLandscape ? 48 : 72) : (isLandscape ? 24 : 44))
+                .frame(width: talk ? 72 : 44, height: talk ? 72 : (isLandscape ? 30 : 44))
                 .background {
                     if talk {
-                        Circle().fill(isMicActive ? Color.mioAccentSub : Color.mioAccent)
+                        Circle().fill(isMicActive ? Color(red: 140.0 / 255, green: 57.0 / 255, blue: 13.0 / 255)
+                                                  : Color.mioAccent)
+                            .environment(\.colorScheme, .light)
                     }
                 }
-                .foregroundStyle(Color.mioTextPrimary)
-                .environment(\.colorScheme, talk ? .light : colorScheme)
                 .accessibilityHidden(true)
             Text(title).font(.footnote).multilineTextAlignment(.center)
         }
-        .frame(minWidth: talk ? 88 : 60, minHeight: isLandscape ? 44 : 68)
+        .frame(minHeight: isLandscape ? 44 : 68, alignment: .bottom)
+        .frame(maxWidth: isLandscape || typeSize.isAccessibilitySize ? nil : .infinity)
         .contentShape(Rectangle())
     }
 
@@ -243,12 +237,9 @@ struct LiveChrome: View {
         enabled ? String(localized: "on", table: "Live") : String(localized: "off", table: "Live")
     }
 
-    @ViewBuilder private func surface<S: InsettableShape>(_ shape: S) -> some View {
-        if reduceTransparency {
-            shape.fill(Color.mioPrimary)
-        } else {
-            shape.fill(Color.mioPrimary.opacity(0.94))
-                .mioGlass(in: shape)
-        }
+    private func surface<S: InsettableShape>(_ shape: S) -> some View {
+        Color.clear
+            .mioGlass(in: shape, overLiveVideo: true)
+            .overlay { shape.strokeBorder(.white.opacity(0.44), lineWidth: 1) }
     }
 }

@@ -16,13 +16,16 @@ struct BatteryBadge: View {
 
             layout {
                 Image(systemName: symbol(for: level))
+                    .foregroundStyle(.white)
                 if showsPercent || low {
                     Text(percent)
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .foregroundStyle(low ? Color(red: 1, green: 180.0 / 255, blue: 172.0 / 255) : .white)
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(low ? Color.mioError : Color.mioTextPrimary)
+            .fixedSize()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("battery"))
             .accessibilityValue(Text(low
