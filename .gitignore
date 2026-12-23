@@ -57,3 +57,6 @@ AuthKey_*.p8
 # Python
 __pycache__/
 *.pyc
+
+# ストア用画像（appstore/capture_screenshots.sh と appstore/v3/build.py で作り直せる）
+appstore/screenshots/v3/
