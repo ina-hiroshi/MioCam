@@ -1,0 +1,53 @@
+import SwiftUI
+
+struct LiveStatusOverlay: View {
+    @ObservedObject var session: LiveSession
+
+    var body: some View {
+        if session.phase != .live || session.isAudioOnly || session.offlineMessage != nil || session.errorMessage != nil {
+            ViewThatFits(in: .vertical) {
+                card.fixedSize(horizontal: false, vertical: true)
+                ScrollView { card.frame(maxWidth: .infinity) }
+            }
+            .padding(.horizontal, 12)
+        }
+    }
+
+    private var card: some View {
+        VStack(spacing: 12) {
+            if let message = session.offlineMessage ?? session.errorMessage {
+                Label(message, systemImage: "exclamationmark.circle")
+                retryButton
+            } else {
+                switch session.phase {
+                case .connecting:
+                    ProgressView { Text(String(localized: "connecting", table: "Live")) }
+                case .reconnecting:
+                    ProgressView { Text(String(localized: "reconnecting", table: "Live")) }
+                case .timedOut:
+                    Label(String(localized: "timed_out", table: "Live"), systemImage: "clock")
+                    retryButton
+                case .live:
+                    Label(String(localized: "audio_only_status", table: "Live"), systemImage: "waveform")
+                    Button { session.setAudioOnly(false) } label: {
+                        Text(String(localized: "restore_video", table: "Live")).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+        .font(.body)
+        .multilineTextAlignment(.center)
+        .foregroundStyle(Color.mioTextPrimary)
+        .tint(Color.mioTextPrimary)
+        .padding(16)
+        .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var retryButton: some View {
+        Button { session.retry() } label: {
+            Text(String(localized: "retry", table: "Live")).frame(minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+    }
+}

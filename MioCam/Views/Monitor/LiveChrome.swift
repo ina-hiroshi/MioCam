@@ -1,0 +1,247 @@
+import SwiftUI
+
+struct LiveChromeActions {
+    let close: () -> Void
+    let togglePiP: () -> Void
+    let toggleAudio: () -> Void
+    let setMic: (Bool) -> Void
+    let savePhoto: () -> Void
+    let showMore: () -> Void
+
+    static let preview = Self(close: {}, togglePiP: {}, toggleAudio: {},
+                              setMic: { _ in }, savePhoto: {}, showMore: {})
+}
+
+struct LiveChrome: View {
+    let cameraName: String
+    let batteryLevel: Int?
+    let isAudioOn: Bool
+    let isMicActive: Bool
+    let isPiPAvailable: Bool
+    let isLandscape: Bool
+    let actions: LiveChromeActions
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @GestureState private var holdingMic = false
+    @State private var dimmed = false
+
+    private var displayName: String {
+        let suffix = "のカメラ"
+        guard locale.language.languageCode?.identifier == "ja", cameraName.hasSuffix(suffix),
+              cameraName.count > suffix.count else { return cameraName }
+        return String(cameraName.dropLast(suffix.count))
+    }
+
+    var body: some View {
+        Group {
+            if #available(iOS 26, *), !reduceTransparency {
+                GlassEffectContainer(spacing: 8) { layout }
+            } else {
+                layout
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, isLandscape ? 18 : 22)
+        .foregroundStyle(Color.mioTextPrimary)
+        .onChange(of: holdingMic) { if !$0 { actions.setMic(false) } }
+        .onDisappear { if isMicActive { actions.setMic(false) } }
+    }
+
+    private var layout: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        header
+                        controlBar(vertical: true)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else if isLandscape {
+                HStack(alignment: .top, spacing: 8) {
+                    header
+                    ViewThatFits(in: .vertical) {
+                        controlBar(vertical: true).fixedSize(horizontal: false, vertical: true)
+                        ScrollView { controlBar(vertical: true) }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+            } else {
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: 8) {
+                        header
+                        Spacer(minLength: 8)
+                        controlBar(vertical: false)
+                    }
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            header
+                            controlBar(vertical: false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var header: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                HStack {
+                    closeButton
+                    Spacer()
+                    pipButton
+                }
+                nameBadge
+            }
+        } else {
+            HStack(spacing: 8) {
+                closeButton
+                Spacer(minLength: 0)
+                nameBadge
+                Spacer(minLength: 0)
+                pipButton
+                if isLandscape || !isPiPAvailable {
+                    Spacer().frame(width: 44)
+                }
+            }
+        }
+    }
+
+    private var closeButton: some View {
+        iconButton("xmark", label: String(localized: "close", table: "Live"), action: actions.close)
+    }
+
+    @ViewBuilder private var pipButton: some View {
+        if !isLandscape && isPiPAvailable {
+            iconButton("pip.enter", label: String(localized: "pip", table: "Live"), action: actions.togglePiP)
+        }
+    }
+
+    private var nameBadge: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8))
+                                                  : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Circle().fill(Color.mioError).frame(width: 8, height: 8)
+                .opacity(dimmed && !reduceMotion ? 0.4 : 1)
+                .task(id: reduceMotion) {
+                    dimmed = false
+                    guard !reduceMotion else { return }
+                    while !Task.isCancelled {
+                        withAnimation(.easeInOut(duration: 1.2)) { dimmed.toggle() }
+                        do { try await Task.sleep(nanoseconds: 1_200_000_000) }
+                        catch { return }
+                    }
+                }
+            Text(displayName)
+                .font(.body.weight(.semibold))
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            battery
+        }
+        .padding(.horizontal, 15)
+        .frame(minHeight: 44)
+        .background { surface(Capsule()) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(batteryLevel.map {
+            String(format: String(localized: "live_battery", table: "Live"), cameraName, $0)
+        } ?? String(format: String(localized: "live_name", table: "Live"), cameraName))
+    }
+
+    @ViewBuilder private var battery: some View {
+        if let batteryLevel {
+            BatteryBadge(level: batteryLevel, showsPercent: batteryLevel <= 20)
+        }
+    }
+
+    @ViewBuilder private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        let button = Button(action: action) {
+            Image(systemName: symbol).font(.body)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(label)
+
+        if #available(iOS 26, *), !reduceTransparency {
+            button
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .background { Circle().fill(Color.mioPrimary.opacity(0.94)) }
+        } else {
+            button
+                .buttonStyle(.plain)
+                .background { surface(Circle()) }
+        }
+    }
+
+    private func controlBar(vertical: Bool) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 8))
+                              : AnyLayout(HStackLayout(alignment: .bottom, spacing: 8))
+        return layout {
+            Button(action: actions.toggleAudio) {
+                control(isAudioOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                        title: String(localized: "sound", table: "Live"))
+            }
+            .accessibilityValue(stateLabel(isAudioOn))
+
+            Button {} label: {
+                control(isMicActive ? "mic.badge.plus" : "mic.fill",
+                        title: String(localized: "talk", table: "Live"), talk: true)
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($holdingMic) { _, holding, _ in holding = true }
+                    .onChanged { _ in if !isMicActive { actions.setMic(true) } }
+                    .onEnded { _ in actions.setMic(false) }
+            )
+            .accessibilityValue(stateLabel(isMicActive))
+            .accessibilityAction { actions.setMic(!isMicActive) }
+
+            Button(action: actions.savePhoto) {
+                control("camera", title: String(localized: "photo", table: "Live"))
+            }
+
+            Button(action: actions.showMore) {
+                control("ellipsis", title: String(localized: "more", table: "Live"))
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(isLandscape ? 5 : 8)
+        .background { surface(RoundedRectangle(cornerRadius: 28)) }
+    }
+
+    private func control(_ symbol: String, title: String, talk: Bool = false) -> some View {
+        VStack(spacing: isLandscape ? 0 : 4) {
+            Image(systemName: symbol)
+                .font(talk ? .title2 : .body)
+                .frame(minWidth: talk ? 72 : 44, minHeight: talk ? (isLandscape ? 48 : 72) : (isLandscape ? 24 : 44))
+                .background {
+                    if talk {
+                        Circle().fill(isMicActive ? Color.mioAccentSub : Color.mioAccent)
+                    }
+                }
+                .foregroundStyle(Color.mioTextPrimary)
+                .environment(\.colorScheme, talk ? .light : colorScheme)
+                .accessibilityHidden(true)
+            Text(title).font(.footnote).multilineTextAlignment(.center)
+        }
+        .frame(minWidth: talk ? 88 : 60, minHeight: isLandscape ? 44 : 68)
+        .contentShape(Rectangle())
+    }
+
+    private func stateLabel(_ enabled: Bool) -> String {
+        enabled ? String(localized: "on", table: "Live") : String(localized: "off", table: "Live")
+    }
+
+    @ViewBuilder private func surface<S: InsettableShape>(_ shape: S) -> some View {
+        if reduceTransparency {
+            shape.fill(Color.mioPrimary)
+        } else {
+            shape.fill(Color.mioPrimary.opacity(0.94))
+                .mioGlass(in: shape)
+        }
+    }
+}
