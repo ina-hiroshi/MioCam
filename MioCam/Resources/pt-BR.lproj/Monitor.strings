@@ -24,3 +24,4 @@
 "photo_saved" = "Foto salva no app Fotos";
 "photo_denied" = "Sem permissão para salvar no app Fotos";
 "photo_failed" = "Não foi possível salvar a foto";
+"camera_detail_separator" = " · ";

@@ -75,18 +75,9 @@ struct PairedMonitorsView: View {
     }
 
     private func row(for monitor: PairedMonitor) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                details(for: monitor).fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 12)
-                revokeButton(for: monitor).fixedSize(horizontal: true, vertical: false)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                details(for: monitor)
-                revokeButton(for: monitor)
-            }
+        PairedPersonRow(name: name(for: monitor), detail: detail(for: monitor)) {
+            revokeButton(for: monitor)
         }
-        .padding(.vertical, 4)
         .swipeActions(allowsFullSwipe: false) {
             Button(role: .destructive) {
                 confirm(monitor)
@@ -97,17 +88,13 @@ struct PairedMonitorsView: View {
         }
     }
 
-    private func details(for monitor: PairedMonitor) -> some View {
+    private func detail(for monitor: PairedMonitor) -> String? {
         let devices = viewModel.connectedMonitors.filter { $0.monitorUserId == monitor.id }
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(name(for: monitor)).font(.body.weight(.semibold))
-            if !devices.isEmpty {
-                Text(([String(localized: "paired_monitors_connected")] + devices.map(\.deviceName)).joined(separator: " · "))
-                    .font(.subheadline)
-            } else if let date = monitor.pairedAt {
-                Text(String(format: String(localized: "paired_on", table: "Camera"), date.formatted(.dateTime.month().day())))
-                    .font(.subheadline)
-            }
+        if !devices.isEmpty {
+            return ([String(localized: "paired_monitors_connected")] + devices.map(\.deviceName)).joined(separator: " · ")
+        }
+        return monitor.pairedAt.map {
+            String(format: String(localized: "paired_on", table: "Camera"), $0.formatted(.dateTime.month().day()))
         }
     }
 
@@ -119,8 +106,7 @@ struct PairedMonitorsView: View {
             Button(role: .destructive) {
                 confirm(monitor)
             } label: {
-                Text(String(localized: "revoke", table: "Camera"))
-                    .frame(minWidth: 44, minHeight: 44)
+                RevokePersonLabel()
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(String(format: String(localized: "revoke_person", table: "Camera"), name(for: monitor)))
@@ -161,5 +147,46 @@ struct PairedMonitorsView: View {
         } catch {
             revokeError = error.localizedDescription
         }
+    }
+}
+
+struct PairedPersonRow<Action: View>: View {
+    let name: String
+    let detail: String?
+    @ViewBuilder let action: () -> Action
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                details.fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 12)
+                action().fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                details
+                action()
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.body.weight(.semibold))
+            if let detail {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Color.mioTextSecondary)
+            }
+        }
+    }
+}
+
+struct RevokePersonLabel: View {
+    var body: some View {
+        Text(String(localized: "revoke", table: "Camera"))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.mioError)
+            .frame(minWidth: 44, minHeight: 44)
     }
 }

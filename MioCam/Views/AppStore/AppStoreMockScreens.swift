@@ -92,8 +92,7 @@ struct AppStoreMockMonitorListView: View {
             Section {
                 camera(AppStoreMockData.nurseryID, online: true, battery: 82,
                        latest: AppStoreMockData.records.first { $0.cameraId == AppStoreMockData.nurseryID })
-                camera(AppStoreMockData.livingRoomID, online: true, battery: 15,
-                       latest: AppStoreMockData.records.first { $0.cameraId == AppStoreMockData.livingRoomID })
+                camera(AppStoreMockData.livingRoomID, online: true, battery: 15)
                 camera(AppStoreMockData.entryID, online: false, battery: nil,
                        lastSeen: AppStoreMockData.entryLastSeen)
             }
@@ -101,11 +100,14 @@ struct AppStoreMockMonitorListView: View {
                 NavigationLink {
                     AppStoreMockRecordsView()
                 } label: {
-                    Label(String(localized: "records_link", table: "Store"), systemImage: "list.bullet")
-                        .frame(minHeight: 44)
+                    Label(String(localized: "records_link", table: "Store"), systemImage: "list.bullet.rectangle")
+                        .font(.body.weight(.semibold))
+                        .frame(minHeight: 50)
                 }
+                .listRowBackground(Color.mioSecondaryBg)
             }
         }
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Color.mioPrimary.ignoresSafeArea())
         .foregroundStyle(Color.mioTextPrimary)
@@ -113,8 +115,7 @@ struct AppStoreMockMonitorListView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {} label: {
-                    Label(String(localized: "scan_qr", table: "Store"), systemImage: "qrcode.viewfinder")
-                        .frame(minWidth: 44, minHeight: 44)
+                    ScanQRToolbarLabel()
                 }
             }
         }
@@ -147,27 +148,14 @@ struct AppStoreMockRecordsView: View {
         .navigationTitle(String(localized: "records", table: "Store"))
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    notifications.toggle()
-                } label: {
-                    Label(notificationLabel, systemImage: notifications ? "bell" : "bell.slash")
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .accessibilityValue(notificationLabel)
+                RecordNotificationsToggle(isOn: $notifications)
             }
         }
-    }
-
-    private var notificationLabel: String {
-        notifications
-            ? String(localized: "notifications_on", table: "Store")
-            : String(localized: "notifications_off", table: "Store")
     }
 }
 
 struct AppStoreMockPairedPeopleView: View {
     @State private var showQR = false
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         List {
@@ -189,6 +177,7 @@ struct AppStoreMockPairedPeopleView: View {
                 .listRowBackground(Color.mioSecondaryBg)
             }
         }
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Color.mioPrimary.ignoresSafeArea())
         .foregroundStyle(Color.mioTextPrimary)
@@ -197,22 +186,11 @@ struct AppStoreMockPairedPeopleView: View {
     }
 
     private func person(_ name: String, detail: String) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.body.weight(.semibold))
-                Text(detail).font(.subheadline)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
+        PairedPersonRow(name: name, detail: detail) {
             Button(role: .destructive) {} label: {
-                Text(String(localized: "revoke", table: "Store"))
-                    .frame(minWidth: 44, minHeight: 44)
+                RevokePersonLabel()
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(Color.mioTextPrimary)
         }
         .listRowBackground(Color.mioSecondaryBg)
     }

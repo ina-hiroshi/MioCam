@@ -24,3 +24,4 @@
 "photo_saved" = "写真に保存しました";
 "photo_denied" = "写真への保存が許可されていません";
 "photo_failed" = "写真を保存できませんでした";
+"camera_detail_separator" = "・";

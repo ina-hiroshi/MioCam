@@ -14,39 +14,54 @@ struct CameraRow: View {
         isOnline ? String(localized: "online") : String(localized: "offline")
     }
 
+    private let detailSeparator = String(localized: "camera_detail_separator", table: "Monitor")
+
+    private func batteryText(_ level: Int) -> String {
+        String(format: String(localized: "battery_format", table: "Monitor"), level)
+    }
+
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         layout {
-            Image(systemName: isOnline ? "video" : "video.slash")
+            Image(systemName: "video")
+                .font(.title3)
+                .foregroundStyle(isOnline ? Color.mioTextPrimary : Color.mioTextSecondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.body.weight(.semibold))
-                Label(status, systemImage: isOnline ? "checkmark.circle" : "minus.circle")
-                    .accessibilityHidden(true)
+                Text(name)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isOnline ? Color.mioTextPrimary : Color.mioTextSecondary)
+                if isOnline, let batteryLevel, batteryLevel > 20 {
+                    Text("\(Text(status).foregroundColor(.mioSuccess))\(detailSeparator)\(batteryText(batteryLevel))")
+                        .accessibilityLabel(batteryText(batteryLevel))
+                } else {
+                    Text(status)
+                        .foregroundStyle(isOnline ? Color.mioSuccess : Color.mioTextSecondary)
+                        .accessibilityHidden(true)
+                }
                 if !isOnline, let lastSeen {
                     Text(String(
                         format: String(localized: "last_seen_format", table: "Monitor"),
                         monitorDayAndTime(lastSeen, referenceDate: referenceDate)
                     ))
                 } else if isOnline {
-                    if let batteryLevel {
-                        Label(
-                            String(format: String(localized: "battery_format", table: "Monitor"), batteryLevel),
-                            systemImage: BatteryDisplay.icon(level: batteryLevel)
-                        )
-                        if batteryLevel <= 20 {
-                            Label(String(localized: "battery_low", table: "Monitor"), systemImage: "exclamationmark.circle")
-                        }
+                    if let batteryLevel, batteryLevel <= 20 {
+                        let warning = String(localized: "battery_low", table: "Monitor")
+                        Label("\(batteryText(batteryLevel))\(detailSeparator)\(warning)", systemImage: BatteryDisplay.icon(level: batteryLevel))
+                            .foregroundStyle(Color.mioError)
+                            .accessibilityLabel("\(batteryText(batteryLevel)), \(warning)")
                     }
                     if let latest {
                         Text("\(latest.kind.monitorName) \(latest.occurredAt.formatted(date: .omitted, time: .shortened))")
                     }
                 }
             }
-            .font(.subheadline)
+            .font(.footnote)
+            .foregroundStyle(Color.mioTextSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             if isOnline && !dynamicTypeSize.isAccessibilitySize {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))

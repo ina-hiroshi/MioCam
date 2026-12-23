@@ -34,10 +34,8 @@ struct MonitorModeView: View {
                 Button {
                     showQRScanner = true
                 } label: {
-                    Image(systemName: "qrcode.viewfinder")
-                        .frame(minWidth: 44, minHeight: 44)
+                    ScanQRToolbarLabel()
                 }
-                .accessibilityLabel(String(localized: "scan_qr", table: "Monitor"))
             }
         }
         .foregroundStyle(Color.mioTextPrimary)
@@ -231,5 +229,24 @@ struct MonitorModeView: View {
             .environmentObject(AuthenticationService.shared)
             .environmentObject(SubscriptionService.shared)
             .environmentObject(ConsentService.shared)
+    }
+}
+
+struct ScanQRToolbarLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let title = String(localized: "scan_qr", table: "Monitor")
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !typeSize.isAccessibilitySize {
+                Label(title, systemImage: "qrcode.viewfinder")
+                    .fixedSize()
+            }
+            Image(systemName: "qrcode.viewfinder")
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color.mioTextPrimary)
+        .frame(minWidth: 44, minHeight: 44)
+        .accessibilityLabel(title)
     }
 }

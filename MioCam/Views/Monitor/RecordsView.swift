@@ -29,22 +29,11 @@ struct RecordsView: View {
                     .frame(minWidth: 44, minHeight: 44)
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                Toggle(isOn: Binding(
+                RecordNotificationsToggle(isOn: Binding(
                     get: { viewModel.soundAlertsEnabled },
                     set: { enabled in Task { await updateAlerts(enabled) } }
-                )) {
-                    Label(
-                        String(localized: "notifications", table: "Monitor"),
-                        systemImage: viewModel.soundAlertsEnabled ? "bell" : "bell.slash"
-                    )
-                }
-                .toggleStyle(.button)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
+                ))
                 .disabled(isUpdatingAlerts)
-                .accessibilityValue(viewModel.soundAlertsEnabled
-                    ? String(localized: "notifications_on", table: "Monitor")
-                    : String(localized: "notifications_off", table: "Monitor"))
             }
         }
         .tint(.mioTextPrimary)
@@ -92,6 +81,35 @@ struct RecordsView: View {
             }
         }
         await viewModel.setSoundAlerts(enabled)
+    }
+}
+
+struct RecordNotificationsToggle: View {
+    @Binding var isOn: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var status: String {
+        isOn
+            ? String(localized: "notifications_on", table: "Monitor")
+            : String(localized: "notifications_off", table: "Monitor")
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            ViewThatFits(in: .horizontal) {
+                if !typeSize.isAccessibilitySize {
+                    Label(status, systemImage: isOn ? "bell" : "bell.slash")
+                        .fixedSize()
+                }
+                Image(systemName: isOn ? "bell" : "bell.slash")
+            }
+            .font(.subheadline.weight(.semibold))
+        }
+        .toggleStyle(.button)
+        .tint(.mioTextPrimary)
+        .frame(minWidth: 44, minHeight: 44)
+        .accessibilityLabel(String(localized: "notifications", table: "Monitor"))
+        .accessibilityValue(status)
     }
 }
 
@@ -168,7 +186,9 @@ struct RecordsList: View {
                     .frame(minHeight: 44)
                 }
             }
-            .listRowBackground(Color.mioSecondaryBg)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
 
             ForEach(grouped.keys.sorted(by: >), id: \.self) { day in
                 let events = (grouped[day] ?? []).sorted { $0.occurredAt > $1.occurredAt }
@@ -179,7 +199,8 @@ struct RecordsList: View {
                     .listRowBackground(Color.mioSecondaryBg)
                 } header: {
                     Text(dayTitle(day))
-                        .foregroundStyle(Color.mioTextPrimary)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.mioTextSecondary)
                         .textCase(nil)
                 }
             }
@@ -202,7 +223,7 @@ struct RecordsList: View {
                 }
             } footer: {
                 Text(String(localized: "records_privacy", table: "Monitor"))
-                    .foregroundStyle(Color.mioTextPrimary)
+                    .foregroundStyle(Color.mioTextSecondary)
             }
             .listRowBackground(Color.mioSecondaryBg)
         }
@@ -214,20 +235,31 @@ struct RecordsList: View {
     }
 
     private func eventRow(_ event: CareEvent) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let titleLayout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
+        return HStack(spacing: 10) {
+            Image(systemName: event.kind.isPet ? "pawprint" : "drop")
+                .font(.title3)
+                .foregroundStyle(event.kind.isPet ? Color.mioAccentSub : Color.mioAccent)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Label(event.kind.monitorName, systemImage: event.kind.isPet ? "pawprint" : "waveform")
-                    .font(.body.weight(.semibold))
+                titleLayout {
+                    Text(event.kind.monitorName)
+                        .accessibilitySortPriority(2)
+                    Text(event.occurredAt, style: .time)
+                        .monospacedDigit()
+                }
+                .font(.body.weight(.semibold))
                 if let name = cameraNames[event.cameraId] {
-                    Text(name).font(.subheadline)
+                    Text(name)
+                        .font(.footnote)
+                        .foregroundStyle(Color.mioTextSecondary)
+                        .accessibilitySortPriority(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(event.occurredAt, style: .time)
-                .font(.subheadline.monospacedDigit())
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .frame(minHeight: 50)
         .accessibilityElement(children: .combine)

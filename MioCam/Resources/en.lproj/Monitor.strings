@@ -24,3 +24,4 @@
 "photo_saved" = "Saved to Photos";
 "photo_denied" = "Permission to save to Photos is off";
 "photo_failed" = "Couldn’t save the photo";
+"camera_detail_separator" = " · ";
