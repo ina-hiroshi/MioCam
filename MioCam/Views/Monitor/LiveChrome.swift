@@ -151,7 +151,7 @@ struct LiveChrome: View {
         }
         .padding(.horizontal, 15)
         .frame(minHeight: 44)
-        .background { surface(Capsule()) }
+        .modifier(LiveSurface(shape: Capsule()))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(batteryLevel.map {
             String(format: String(localized: "live_battery", table: "Live"), cameraName, $0)
@@ -168,10 +168,10 @@ struct LiveChrome: View {
         Button(action: action) {
             Image(systemName: symbol).font(.body)
                 .frame(width: 44, height: 44)
+                .modifier(LiveSurface(shape: Circle()))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .background { surface(Circle()) }
         .accessibilityLabel(label)
     }
 
@@ -210,7 +210,7 @@ struct LiveChrome: View {
         }
         .buttonStyle(.plain)
         .padding(isLandscape ? 5 : 8)
-        .background { surface(RoundedRectangle(cornerRadius: 28)) }
+        .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 28)))
     }
 
     private func control(_ symbol: String, title: String, talk: Bool = false) -> some View {
@@ -236,10 +236,19 @@ struct LiveChrome: View {
     private func stateLabel(_ enabled: Bool) -> String {
         enabled ? String(localized: "on", table: "Live") : String(localized: "off", table: "Live")
     }
+}
 
-    private func surface<S: InsettableShape>(_ shape: S) -> some View {
-        Color.clear
+/// 映像に重ねる部品の地。ガラスは部品そのものに付ける。
+/// `background` の中に置くと、`GlassEffectContainer` がガラスをアイコンの手前に描き、タップも届かなくなる
+private struct LiveSurface<Surface: InsettableShape>: ViewModifier {
+    let shape: Surface
+
+    func body(content: Content) -> some View {
+        content
             .mioGlass(in: shape, overLiveVideo: true)
-            .overlay { shape.strokeBorder(.white.opacity(0.44), lineWidth: 1) }
+            .overlay {
+                shape.strokeBorder(.white.opacity(0.44), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
     }
 }

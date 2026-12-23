@@ -11,7 +11,7 @@ private struct MioGlass<Surface: Shape>: ViewModifier {
         if reduceTransparency {
             content.background(overLiveVideo ? liveBackground : Color.mioSecondaryBg, in: shape)
         } else if #available(iOS 26.0, *) {
-            content.glassEffect(overLiveVideo ? .regular.tint(liveBackground.opacity(0.65)) : .regular, in: shape)
+            content.glassEffect(overLiveVideo ? .regular.tint(liveBackground.opacity(0.85)) : .regular, in: shape)
         } else if overLiveVideo {
             content
                 .background(liveBackground.opacity(0.38), in: shape)
