@@ -28,6 +28,12 @@ struct WidgetSnapshot: Codable {
     let generatedAt: Date
     let cameras: [WidgetCamera]
 
+    /// 表示するカメラ。ウィジェットの設定で選んだものを優先し、なければ最後に見たカメラにする
+    func cameraID(chosen: String?, lastViewed: String?) -> String? {
+        if let chosen { return chosen }
+        return cameras.contains { $0.id == lastViewed } ? lastViewed : nil
+    }
+
     static func sample(at date: Date) -> WidgetSnapshot {
         let bedroom = [
             WidgetEvent(kind: .cry, at: date.addingTimeInterval(-133 * 60)),

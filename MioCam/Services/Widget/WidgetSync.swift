@@ -19,8 +19,15 @@ final class WidgetSync {
     func disable() async {
         credentialGeneration = UUID()
         KeychainWidgetCredential.delete()
+        LastViewedCamera.delete()
         reload()
         await enqueue(.disable)
+    }
+
+    /// ライブを開いたカメラを、カメラを選んでいないウィジェットに表示する
+    func cameraViewed(_ cameraID: String) {
+        guard LastViewedCamera.read() != cameraID, LastViewedCamera.save(cameraID) else { return }
+        reload()
     }
 
     func reload() {

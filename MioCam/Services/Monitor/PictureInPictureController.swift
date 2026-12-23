@@ -10,11 +10,31 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
     private var controller: AVPictureInPictureController?
     private var possibleObservation: NSKeyValueObservation?
     private var track: RTCVideoTrack?
+    private var isEnabled = true
     var onStateChange: ((Bool, Bool) -> Void)?
 
     func attach(to view: UIView) {
         guard sourceView !== view, AVPictureInPictureController.isPictureInPictureSupported() else { return }
         sourceView = view
+        if isEnabled { makeController(for: view) }
+    }
+
+    /// 音だけのときは無効にする。小窓を閉じ、アプリを離れたときに自動で始まる仕組みごと外す
+    func setEnabled(_ enabled: Bool) {
+        guard isEnabled != enabled else { return }
+        isEnabled = enabled
+        if enabled {
+            if let sourceView { makeController(for: sourceView) }
+        } else {
+            controller?.canStartPictureInPictureAutomaticallyFromInline = false
+            controller?.stopPictureInPicture()
+            possibleObservation = nil
+            controller = nil
+        }
+        publishState()
+    }
+
+    private func makeController(for view: UIView) {
         content.preferredContentSize = CGSize(width: 640, height: 360)
         let display = PictureInPictureDisplayView()
         display.displayLayer.videoGravity = .resizeAspect
@@ -55,7 +75,7 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
-        if track == nil { pictureInPictureController.stopPictureInPicture() }
+        if track == nil || !isEnabled { pictureInPictureController.stopPictureInPicture() }
         publishState()
     }
 

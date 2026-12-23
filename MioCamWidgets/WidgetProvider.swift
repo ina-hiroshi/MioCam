@@ -105,6 +105,7 @@ private actor WidgetSnapshots {
 private func cameraTimeline(cameraID: String? = nil) async -> Timeline<CameraWidgetEntry> {
     let result = await WidgetSnapshots.shared.load()
     let now = Date()
+    let cameraID = result.snapshot?.cameraID(chosen: cameraID, lastViewed: LastViewedCamera.read()) ?? cameraID
     let entries = (0..<6).map { step in
         CameraWidgetEntry(date: now.addingTimeInterval(Double(step) * 300), snapshot: result.snapshot,
                           cameraID: cameraID, stale: result.stale)

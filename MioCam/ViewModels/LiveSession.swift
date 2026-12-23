@@ -56,6 +56,7 @@ final class LiveSession: ObservableObject {
         isAudioOnly = enabled
         videoTrack?.isEnabled = !enabled
         pictureInPicture.setTrack(enabled ? nil : videoTrack)
+        pictureInPicture.setEnabled(!enabled)
         UIApplication.shared.isIdleTimerDisabled = !enabled
         if enabled {
             isSpeakerMuted = false
@@ -185,6 +186,7 @@ final class LiveSession: ObservableObject {
     
     func start() async {
         guard networkPathObserver == nil, !Task.isCancelled else { return }
+        WidgetSync.shared.cameraViewed(cameraLink.cameraId)
         let pathObserver = NetworkPathObserver { [weak self] in
             self?.handleNetworkPathChange()
         }
