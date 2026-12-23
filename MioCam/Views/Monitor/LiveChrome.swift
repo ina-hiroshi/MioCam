@@ -176,18 +176,18 @@ struct LiveChrome: View {
     }
 
     private func controlBar(vertical: Bool) -> some View {
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 8))
-                              : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 8))
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 6))
+                              : AnyLayout(HStackLayout(spacing: 6))
         return layout {
             Button(action: actions.toggleAudio) {
                 control(isAudioOn ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                        title: String(localized: "sound", table: "Live"), vertical: vertical)
+                        title: String(localized: "sound", table: "Live"))
             }
             .accessibilityValue(stateLabel(isAudioOn))
 
             Button {} label: {
                 control(isMicActive ? "mic.badge.plus" : "mic.fill",
-                        title: String(localized: "talk", table: "Live"), vertical: vertical, talk: true)
+                        title: String(localized: "talk", table: "Live"), talk: true)
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
@@ -200,40 +200,42 @@ struct LiveChrome: View {
 
             if showsPhoto {
                 Button(action: actions.savePhoto) {
-                    control("camera", title: String(localized: "photo", table: "Live"), vertical: vertical)
+                    control("camera", title: String(localized: "photo", table: "Live"))
                 }
             }
 
             Button(action: actions.showMore) {
-                control("ellipsis", title: String(localized: "more", table: "Live"), vertical: vertical)
+                control("ellipsis", title: String(localized: "more", table: "Live"))
             }
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, isLandscape ? 5 : 8)
-        .padding(.vertical, isLandscape ? 5 : 7)
-        .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 26)))
+        .padding(6)
+        .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 24)))
     }
 
-    private func control(_ symbol: String, title: String, vertical: Bool, talk: Bool = false) -> some View {
-        // 横に並べるときは、アイコンの高さを「話す」の丸に合わせ、4つの中心をそろえる
-        let iconHeight: CGFloat = talk || !vertical ? 48 : (isLandscape ? 30 : 44)
-        return VStack(spacing: isLandscape ? 0 : 2) {
+    /// アイコンと文字を1つにまとめたボタン。押せる範囲は地の全体
+    private func control(_ symbol: String, title: String, talk: Bool = false) -> some View {
+        VStack(spacing: 1) {
             Image(systemName: symbol)
-                .font(.title3)
-                .frame(width: 48, height: iconHeight)
-                .background {
-                    if talk {
-                        Circle().fill(isMicActive ? Color(red: 140.0 / 255, green: 57.0 / 255, blue: 13.0 / 255)
-                                                  : Color.mioAccent)
-                            .environment(\.colorScheme, .light)
-                    }
-                }
+                .font(.body.weight(.medium))
+                .frame(height: 22)
                 .accessibilityHidden(true)
-            Text(title).font(.footnote).multilineTextAlignment(.center)
+            Text(title).font(.caption.weight(.medium)).multilineTextAlignment(.center)
         }
-        .frame(minHeight: 44, alignment: .bottom)
+        .padding(.horizontal, 8)
+        .frame(minWidth: 56, minHeight: isLandscape ? 44 : 48)
         .frame(maxWidth: isLandscape || typeSize.isAccessibilitySize ? nil : .infinity)
-        .contentShape(Rectangle())
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 18)
+            if talk {
+                shape.fill(isMicActive ? Color(red: 140.0 / 255, green: 57.0 / 255, blue: 13.0 / 255)
+                                       : Color.mioAccent)
+                    .environment(\.colorScheme, .light)
+            } else {
+                shape.fill(.white.opacity(0.12))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 18))
     }
 
     private func stateLabel(_ enabled: Bool) -> String {
