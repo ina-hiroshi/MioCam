@@ -47,9 +47,9 @@ API_BASE = "https://api.appstoreconnect.apple.com/v1"
 
 # AppMockUp 出力フォルダ名 → App Store Connect display type
 MOCKUP_DEVICE_FOLDERS: list[tuple[str, str]] = [
-    ("Apple iPhone 16 Pro Max (1320x2868)", "APP_IPHONE_69"),
+    ("Apple iPhone 16 Pro Max (1320x2868)", "APP_IPHONE_67"),
     ("Apple iPhone 14 Plus (1284x2778)", "APP_IPHONE_65"),
-    ("Apple iPad Pro 12.9 Inch (2048x2732)", "APP_IPAD_PRO_129"),
+    ("Apple iPad Pro 12.9 Inch (2048x2732)", "APP_IPAD_PRO_3GEN_129"),
 ]
 
 # metadata/<file>.json → screenshots/<dir>/
