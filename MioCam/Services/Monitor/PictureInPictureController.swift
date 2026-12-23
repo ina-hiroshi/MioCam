@@ -115,7 +115,7 @@ private final class PictureInPictureRenderer: NSObject, RTCVideoRenderer {
            let entry = CFArrayGetValueAtIndex(attachments, 0) {
             let values = unsafeBitCast(entry, to: CFMutableDictionary.self)
             CFDictionarySetValue(values,
-                                 Unmanaged.passUnretained(kCMSampleBufferAttachmentKey_DisplayImmediately).toOpaque(),
+                                 Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(),
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         layer.enqueue(sample)

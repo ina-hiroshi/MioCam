@@ -24,7 +24,7 @@
 "audio_only" = "音だけ聞く";
 "audio_only_hint" = "画面を消しても音が続きます";
 "soundscapes" = "子守歌・ホワイトノイズ";
-"track" = "曲名";
+"track" = "流す音";
 "lullaby" = "子守歌";
 "white_noise" = "ホワイトノイズ";
 "play" = "再生";

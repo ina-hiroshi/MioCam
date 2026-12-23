@@ -351,7 +351,7 @@ final class LiveSession: ObservableObject {
         
         connectedSessionsListener = signalingService.observeConnectedSessions(cameraId: cameraId) { [weak self] result in
             Task { @MainActor in
-                guard let self, !hasCleanedUp, sessionId == currentSessionId else { return }
+                guard let self, !self.hasCleanedUp, self.sessionId == currentSessionId else { return }
                 switch result {
                 case .success(let sessions):
                     // 接続中のユーザーのdisplayNameを取得（自分のセッションも含む）
@@ -386,8 +386,8 @@ final class LiveSession: ObservableObject {
                         let displayName: String
                         if let name = session.displayName, !name.isEmpty {
                             displayName = name
-                            userDisplayNameCache[session.monitorUserId] = name
-                        } else if let cached = userDisplayNameCache[session.monitorUserId], !cached.isEmpty {
+                            self.userDisplayNameCache[session.monitorUserId] = name
+                        } else if let cached = self.userDisplayNameCache[session.monitorUserId], !cached.isEmpty {
                             displayName = cached
                         } else {
                             displayName = session.monitorDeviceName

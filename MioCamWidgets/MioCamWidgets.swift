@@ -44,11 +44,16 @@ struct MioCamWidgets: WidgetBundle {
 }
 
 struct CameraWidget: Widget {
-    let kind: CameraWidgetKind
+    private let kind: CameraWidgetKind
+
+    /// Widget プロトコルが求める引数なしの初期化
+    init() { kind = .care }
+
+    init(kind: CameraWidgetKind) { self.kind = kind }
 
     var body: some WidgetConfiguration {
         if #available(iOS 17.0, *) {
-            AppIntentConfiguration(kind: kind.rawValue, intent: ChooseWidgetCamera.self,
+            return AppIntentConfiguration(kind: kind.rawValue, intent: ChooseWidgetCamera.self,
                                    provider: IntentCameraProvider()) { entry in
                 CameraWidgetContent(entry: entry, kind: kind)
             }
@@ -57,7 +62,7 @@ struct CameraWidget: Widget {
             .supportedFamilies(kind.families)
             .contentMarginsDisabled()
         } else {
-            StaticConfiguration(kind: kind.rawValue, provider: StaticCameraProvider()) { entry in
+            return StaticConfiguration(kind: kind.rawValue, provider: StaticCameraProvider()) { entry in
                 CameraWidgetContent(entry: entry, kind: kind)
             }
             .configurationDisplayName(Text(LocalizedStringKey(kind.title)))

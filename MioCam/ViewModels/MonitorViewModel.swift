@@ -180,8 +180,8 @@ class MonitorViewModel: ObservableObject {
         let observationID = self.observationID
         eventListeners[cameraId] = CareEventService.shared.observeLatest(cameraId: cameraId) { [weak self] event in
             Task { @MainActor in
-                guard let self, self.observationID == observationID, eventListeners[cameraId] != nil else { return }
-                latestEvents[cameraId] = event
+                guard let self, self.observationID == observationID, self.eventListeners[cameraId] != nil else { return }
+                self.latestEvents[cameraId] = event
             }
         }
 
