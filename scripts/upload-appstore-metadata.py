@@ -414,6 +414,8 @@ def delete_existing_screenshots(client: ASCClient, screenshot_set_id: str) -> No
 
 
 def upload_screenshot(client: ASCClient, screenshot_set_id: str, image_path: Path) -> None:
+    import requests
+
     data = prepare_png_bytes(image_path)
     checksum = hashlib.md5(data).hexdigest()
     reserve_body = {
