@@ -9,3 +9,6 @@
 
 /* Privacy - App Tracking Transparency */
 "NSUserTrackingUsageDescription" = "보다 관련성 높은 광고를 표시하는 데 사용됩니다.";
+
+/* Privacy - Photo Library Add */
+"NSPhotoLibraryAddUsageDescription" = "MioCam은 실시간 영상의 사진을 저장하기 위해 사진 보관함에 사진을 추가할 권한이 필요합니다.";

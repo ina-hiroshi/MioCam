@@ -9,3 +9,6 @@
 
 /* Privacy - App Tracking Transparency */
 "NSUserTrackingUsageDescription" = "Se usa para mostrarte anuncios más relevantes.";
+
+/* Privacy - Photo Library Add */
+"NSPhotoLibraryAddUsageDescription" = "MioCam necesita permiso para añadir fotos a tu fototeca y guardar imágenes de la transmisión en directo.";

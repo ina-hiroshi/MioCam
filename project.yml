@@ -10,7 +10,7 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "2.0.3"
+    MARKETING_VERSION: "3.0.0"
     CURRENT_PROJECT_VERSION: "2"
     DEVELOPMENT_TEAM: NUZ8XA844N
 
@@ -37,6 +37,10 @@ targets:
       - path: MioCam
         excludes:
           - "**/*.md"
+      - path: Shared
+      - path: MioCamWidgets/Resources
+        type: folder
+        buildPhase: resources
     resources:
       - path: MioCam/Resources/Assets.xcassets
         type: assetCatalog
@@ -47,6 +51,10 @@ targets:
       - path: MioCam/Resources/connection_sound.caf
         type: file
       - path: MioCam/Resources/disconnection_sound.caf
+        type: file
+      - path: MioCam/Resources/lullaby.caf
+        type: file
+      - path: MioCam/Resources/white_noise.caf
         type: file
       - path: MioCam/Resources/ja.lproj
         type: folder
@@ -71,13 +79,22 @@ targets:
         NSCameraUsageDescription: "MioCamは見守りカメラとして映像を配信するためにカメラへのアクセスが必要です。"
         NSMicrophoneUsageDescription: "MioCamは見守りカメラとして周囲の音声をモニターデバイスに配信するためにマイクへのアクセスが必要です。"
         NSLocalNetworkUsageDescription: "MioCamはカメラとモニター間のリアルタイム映像通信のためにローカルネットワークへのアクセスが必要です。"
+        NSPhotoLibraryAddUsageDescription: "MioCamはライブ映像の写真を保存するために写真ライブラリへの追加が必要です。"
+        WidgetKeychainGroup: $(AppIdentifierPrefix)com.itoguchi.MioCam.shared
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [miocam]
         UIBackgroundModes:
           - audio
+          - remote-notification
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         GADApplicationIdentifier: ca-app-pub-3113647340712066~4766646754
         NSUserTrackingUsageDescription: "Used to show you more relevant ads."
         SKAdNetworkItems:
@@ -137,6 +154,8 @@ targets:
         com.apple.developer.applesignin:
           - Default
         aps-environment: production
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.itoguchi.MioCam.shared
     capabilities:
       com.apple.SignInWithApple:
         enabled: true
@@ -146,6 +165,7 @@ targets:
         enabled: true
         options:
           - audio
+          - remote-notification
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.itoguchi.MioCam
@@ -164,6 +184,8 @@ targets:
         Release:
           GADMOB_APP_ID: ca-app-pub-3113647340712066~4766646754
     dependencies:
+      - target: MioCamWidgets
+        embed: true
       - package: Firebase
         products:
           - FirebaseAuth
@@ -180,6 +202,39 @@ targets:
       - package: GoogleUserMessagingPlatform
         products:
           - GoogleUserMessagingPlatform
+
+  MioCamWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Shared
+      - path: MioCamWidgets
+        excludes:
+          - Info.plist
+          - MioCamWidgets.entitlements
+    info:
+      path: MioCamWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: MioCam
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        WidgetKeychainGroup: $(AppIdentifierPrefix)com.itoguchi.MioCam.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MioCamWidgets/MioCamWidgets.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.itoguchi.MioCam.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.itoguchi.MioCam.Widgets
+        SWIFT_VERSION: 5.9
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
 
   MioCamTests:
     type: bundle.unit-test

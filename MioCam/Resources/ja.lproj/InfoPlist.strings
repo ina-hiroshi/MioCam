@@ -9,3 +9,6 @@
 
 /* Privacy - App Tracking Transparency */
 "NSUserTrackingUsageDescription" = "より関連性の高い広告を表示するために使用されます。";
+
+/* Privacy - Photo Library Add */
+"NSPhotoLibraryAddUsageDescription" = "MioCamはライブ映像の写真を保存するために写真ライブラリへの追加が必要です。";
