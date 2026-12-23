@@ -46,7 +46,7 @@ enum WidgetCopy {
 
     private static let previewStrings: [String: String] = {
         // アプリ内の見本にもウィジェットと同じ翻訳を使う。
-        guard let directory = Bundle.main.resourceURL?.appendingPathComponent("Resources"),
+        guard let directory = Bundle.main.resourceURL?.appendingPathComponent("WidgetStrings"),
               let children = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         else { return [:] }
         let languages = children.filter { $0.pathExtension == "lproj" }

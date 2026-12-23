@@ -38,7 +38,7 @@ targets:
         excludes:
           - "**/*.md"
       - path: Shared
-      - path: MioCamWidgets/Resources
+      - path: MioCamWidgets/WidgetStrings
         type: folder
         buildPhase: resources
     resources:
