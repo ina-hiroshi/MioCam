@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="$locale">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MioCam · $locale · $number</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow: hidden; background: #FFF6EA; }
+  main { position: relative; width: ${width}px; height: ${height}px; overflow: hidden; }
+  .caption {
+    position: absolute; top: 5%; left: 5%; right: 5%; text-align: center;
+    font-family: Poppins, "Avenir Next", sans-serif;
+  }
+  :lang(ja) .caption { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif; }
+  :lang(ko) .caption { font-family: "Apple SD Gothic Neo", sans-serif; }
+  .logo { display: block; width: auto; height: ${logo_size}px; margin: 0 auto ${logo_size}px; border-radius: 23%; }
+  h1 { margin: 0; line-height: 1.13; }
+  h1 span { display: block; white-space: nowrap; }
+  h1 .lead { color: #FF7F50; font-weight: 500; font-size: ${lead_size}px; }
+  h1 .detail { color: #1E0F5C; font-weight: 750; font-size: ${detail_size}px; }
+  .phone {
+    position: absolute; width: ${phone_width}px; aspect-ratio: 1320 / 2868;
+    border: ${bezel}px solid #191919; border-radius: 15% / 7%;
+    overflow: hidden; background: #c7c7c7;
+  }
+  .screen, .widget img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .single .phone { top: 27%; left: 50%; transform: translateX(-50%); }
+  .panorama { position: absolute; inset: 0; width: 200%; left: ${panorama_offset}%; }
+  .panorama .phone { margin-left: calc(-${phone_width}px / 2); }
+  .panorama .livingroom { top: 8%; left: 74%; transform: rotate(14deg); }
+  .panorama .nursery { top: 3%; left: 33%; transform: rotate(-10deg); }
+  .widget {
+    position: absolute; z-index: 1; left: 50%; top: 48%; width: ${widget_width}px;
+    transform: translateX(-50%); overflow: hidden; border-radius: ${widget_radius}px;
+  }
+  .widget img { height: auto; }
+  .widget .placeholder { aspect-ratio: 2 / 1; background: #a4a4a4; }
+</style>
+<main>$content</main>
+<script>
+  document.fonts.ready.then(() => {
+    const lines = [...document.querySelectorAll("h1 span")];
+    const scale = Math.min(1, ...lines.map(line => line.clientWidth / line.scrollWidth));
+    for (const line of lines) {
+      line.style.fontSize = Math.floor(parseFloat(getComputedStyle(line).fontSize) * scale) + "px";
+    }
+    document.documentElement.dataset.ready = "true";
+  });
+</script>
+</html>

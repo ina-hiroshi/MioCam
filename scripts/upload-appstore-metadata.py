@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """App Store Connect へメタデータとスクリーンショットを一括アップロード.
 
-appstore/metadata/*.json と appstore/marketing/localized/<locale>/ を読み込み、
+appstore/metadata/*.json と appstore/screenshots/v3/out/<locale>/（旧形式にも対応） を読み込み、
 App Store Connect API 経由で反映します。
 
 前提:
@@ -30,8 +30,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import jwt
-import requests
+import struct
 
 try:
     from PIL import Image
@@ -41,6 +40,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 METADATA_DIR = ROOT / "appstore" / "metadata"
 SCREENSHOTS_DIR = ROOT / "appstore" / "screenshots" / "raw"
+V3_SCREENSHOTS_DIR = SCREENSHOTS_DIR.parent / "v3" / "out"
 DEFAULT_ENV = ROOT.parent / "TsureBen" / "ios" / ".appstore.env"
 BUNDLE_ID = "com.itoguchi.MioCam"
 API_BASE = "https://api.appstoreconnect.apple.com/v1"
@@ -73,6 +73,10 @@ EDITABLE_VERSION_STATES = {
 
 class ASCClient:
     def __init__(self, key_id: str, issuer_id: str, key_path: Path, dry_run: bool = False):
+        import jwt
+        import requests
+
+        self.jwt = jwt
         self.key_id = key_id
         self.issuer_id = issuer_id
         self.key_path = key_path
@@ -89,7 +93,7 @@ class ASCClient:
             "aud": "appstoreconnect-v1",
         }
         headers = {"alg": "ES256", "kid": self.key_id, "typ": "JWT"}
-        return jwt.encode(payload, self._private_key, algorithm="ES256", headers=headers)
+        return self.jwt.encode(payload, self._private_key, algorithm="ES256", headers=headers)
 
     def request(
         self,
@@ -230,6 +234,7 @@ def find_or_create_version(client: ASCClient, app_id: str, version_string: str, 
             "attributes": {
                 "platform": "IOS",
                 "versionString": version_string,
+                "releaseType": "MANUAL",
             },
             "relationships": {
                 "app": {"data": {"type": "apps", "id": app_id}},
@@ -337,8 +342,8 @@ def upload_metadata_for_locale(
     print("  ✓ description / keywords / promotional text / what's new")
 
 
-def find_appmockup_dir(folder: str) -> Path | None:
-    locale_dir = SCREENSHOTS_DIR / folder
+def find_appmockup_dir(folder: str, root: Path) -> Path | None:
+    locale_dir = root / folder
     if not locale_dir.exists():
         return None
     matches = sorted(
@@ -371,31 +376,6 @@ def prepare_png_bytes(image_path: Path) -> bytes:
             img.convert("RGB").save(buffer, format="PNG", optimize=True)
             return buffer.getvalue()
     return raw
-
-
-def list_screenshot_files(folder: str) -> list[Path]:
-    mockup_dir = find_appmockup_dir(folder)
-    if mockup_dir:
-        device_folder, _ = MOCKUP_DEVICE_FOLDERS[0]
-        device_dir = mockup_dir / device_folder
-        files = sorted(device_dir.glob("*.png"), key=screenshot_sort_key)
-        if files:
-            return files
-
-    locale_dir = SCREENSHOTS_DIR / folder
-    if not locale_dir.exists():
-        raise FileNotFoundError(f"Screenshot directory not found: {locale_dir}")
-    files = sorted(locale_dir.glob("*.png"), key=screenshot_sort_key)
-    if not files:
-        raise FileNotFoundError(f"No screenshots in {locale_dir}")
-    return files
-
-
-def list_mockup_device_screenshots(mockup_dir: Path, device_folder: str) -> list[Path]:
-    device_dir = mockup_dir / device_folder
-    if not device_dir.exists():
-        return []
-    return sorted(device_dir.glob("*.png"), key=screenshot_sort_key)
 
 
 def ensure_screenshot_set(client: ASCClient, version_loc_id: str, display_type: str) -> dict:
@@ -483,39 +463,71 @@ def upload_screenshot(client: ASCClient, screenshot_set_id: str, image_path: Pat
     client.mutate("PATCH", f"/appScreenshots/{shot_id}", commit_body)
 
 
+def device_dimensions(folder: str) -> tuple[int, int]:
+    match = re.search(r"\((\d+)x(\d+)\)$", folder)
+    return int(match[1]), int(match[2])
+
+
+def png_dimensions(path: Path) -> tuple[int, int]:
+    with path.open("rb") as stream:
+        header = stream.read(24)
+    if len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+        raise ValueError(f"Invalid PNG header: {path}")
+    return struct.unpack(">II", header[16:])
+
+
+def validate_screenshots(root: Path, folder: str, v3: bool) -> dict[str, list[Path]]:
+    locale_dir = root / folder
+    mockup = find_appmockup_dir(folder, root)
+    source = mockup or locale_dir
+    devices = MOCKUP_DEVICE_FOLDERS
+    direct = any((locale_dir / name).is_dir() for name, _ in devices)
+    if not (v3 or direct or mockup):
+        devices = devices[:1]
+
+    sets = {}
+    for device, display_type in devices:
+        directory = source / device if v3 or direct or mockup else locale_dir
+        files = sorted(directory.glob("*.png"), key=screenshot_sort_key)
+        if v3 or direct:
+            valid_count = [file.name for file in files] == [f"{i:02}.png" for i in range(1, 9)]
+            expected = "01.png through 08.png"
+        elif mockup:
+            valid_count = len(files) == 6
+            expected = "6 PNGs"
+        else:
+            valid_count = 1 <= len(files) <= 10
+            expected = "1–10 PNGs"
+        if not valid_count:
+            raise ValueError(f"{directory}: expected {expected}, found {len(files)} PNGs")
+        size = device_dimensions(device)
+        for file in files:
+            actual = png_dimensions(file)
+            if actual != size:
+                raise ValueError(f"{file}: expected {size}, got {actual}")
+            if Image is not None:
+                with Image.open(file) as image:
+                    image.verify()
+        sets[display_type] = files
+        print(f"  {folder}: {device}, {len(files)} PNGs verified")
+    return sets
+
+
 def upload_screenshots_for_locale(
     client: ASCClient,
     meta: dict[str, Any],
     version_id: str,
+    sets: dict[str, list[Path]],
 ) -> None:
     locale = meta["locale"]
-    folder = meta["_folder"]
-    print(f"\n[screenshots] {folder} ({locale})")
-
+    print(f"\n[screenshots] {meta['_folder']} ({locale})")
     version_loc = ensure_version_localization(client, version_id, locale)
-    mockup_dir = find_appmockup_dir(folder)
-
-    if mockup_dir:
-        print(f"  source: {mockup_dir.name}")
-        for device_folder, display_type in MOCKUP_DEVICE_FOLDERS:
-            files = list_mockup_device_screenshots(mockup_dir, device_folder)
-            if not files:
-                print(f"  - skip {device_folder} (no files)")
-                continue
-            print(f"  device: {device_folder} ({display_type})")
-            screenshot_set = ensure_screenshot_set(client, version_loc["id"], display_type)
-            delete_existing_screenshots(client, screenshot_set["id"])
-            for index, image_path in enumerate(files, start=1):
-                upload_screenshot(client, screenshot_set["id"], image_path)
-                print(f"    ✓ {index}/{len(files)} {image_path.name}")
-        return
-
-    screenshot_set = ensure_screenshot_set(client, version_loc["id"], MOCKUP_DEVICE_FOLDERS[0][1])
-    delete_existing_screenshots(client, screenshot_set["id"])
-    files = list_screenshot_files(folder)
-    for index, image_path in enumerate(files, start=1):
-        upload_screenshot(client, screenshot_set["id"], image_path)
-        print(f"  ✓ {index}/{len(files)} {image_path.name}")
+    for display_type, files in sets.items():
+        screenshot_set = ensure_screenshot_set(client, version_loc["id"], display_type)
+        delete_existing_screenshots(client, screenshot_set["id"])
+        for index, image_path in enumerate(files, start=1):
+            upload_screenshot(client, screenshot_set["id"], image_path)
+            print(f"    ✓ {index}/{len(files)} {image_path.name}")
 
 
 def parse_args() -> argparse.Namespace:
@@ -526,6 +538,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--metadata-only", action="store_true")
     parser.add_argument("--screenshots-only", action="store_true")
     parser.add_argument("--locale", nargs="*", help="Limit to locale folders (ja, en, es, pt-BR, ko)")
+    parser.add_argument("--screenshots-dir", type=Path, help="Screenshot root containing locale folders")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
 
@@ -537,18 +550,36 @@ def main() -> int:
     upload_metadata = not args.screenshots_only
     upload_screenshots = not args.metadata_only
 
+    if not (upload_metadata or upload_screenshots):
+        raise ValueError("Choose only one of --metadata-only and --screenshots-only")
+    metadata_items = load_metadata(locale_filter)
+    root = args.screenshots_dir or (V3_SCREENSHOTS_DIR if V3_SCREENSHOTS_DIR.is_dir() else SCREENSHOTS_DIR)
+    v3 = root.resolve() == V3_SCREENSHOTS_DIR.resolve() or any(
+        (root / meta["_folder"] / device).is_dir()
+        for meta in metadata_items for device, _ in MOCKUP_DEVICE_FOLDERS
+    )
+    print(f"==> App Store Connect upload for {BUNDLE_ID} v{version_string}")
+    sets_by_folder = {}
+    if upload_screenshots:
+        for meta in metadata_items:
+            folder = meta["_folder"]
+            sets_by_folder[folder] = validate_screenshots(root, folder, v3)
+
+    if args.dry_run:
+        print("==> Offline dry run")
+        if args.create_version:
+            print(f"  Create v{version_string} with MANUAL release if missing")
+        if upload_metadata:
+            print("  Metadata: " + ", ".join(meta["_folder"] for meta in metadata_items))
+        print("✓ Done.")
+        return 0
+
     env = load_env(Path(args.env_file))
     client = ASCClient(
         key_id=env["ASC_KEY_ID"],
         issuer_id=env["ASC_ISSUER_ID"],
         key_path=Path(env["ASC_KEY_PATH"]),
-        dry_run=args.dry_run,
     )
-    metadata_items = load_metadata(locale_filter)
-
-    print(f"==> App Store Connect upload for {BUNDLE_ID} v{version_string}")
-    if args.dry_run:
-        print("==> DRY RUN (no changes will be sent)")
 
     app = find_app(client)
     app_info = find_app_info(client, app["id"])
@@ -566,7 +597,7 @@ def main() -> int:
     if upload_screenshots:
         print("\n==> Uploading screenshots")
         for meta in metadata_items:
-            upload_screenshots_for_locale(client, meta, version["id"])
+            upload_screenshots_for_locale(client, meta, version["id"], sets_by_folder[meta["_folder"]])
 
     print("\n✅ Done.")
     print("   App Store Connect → MioCam → バージョン → 各言語の内容を確認してください。")

@@ -1,0 +1,42 @@
+{
+  "ja": {
+    "widgets_home": ["ひと目で", "ホーム画面に見守り"],
+    "widgets_lock": ["ロック画面でも", "最後の泣き声がすぐ分かる"],
+    "records": ["泣いた時刻も", "あとから確認"],
+    "monitor_list": ["すべての部屋", "つながる"],
+    "paired_people": ["見られる人を", "いつでも管理"],
+    "qr_code": ["QRコード", "ですぐ接続"]
+  },
+  "en": {
+    "widgets_home": ["At a glance", "On your Home Screen"],
+    "widgets_lock": ["On your Lock Screen", "See the latest cry"],
+    "records": ["Check any time", "See when they cried"],
+    "monitor_list": ["Every room", "All in one place"],
+    "paired_people": ["You're in control", "Choose who can watch"],
+    "qr_code": ["Scan a QR code", "Connect in seconds"]
+  },
+  "es": {
+    "widgets_home": ["De un vistazo", "En tu pantalla de inicio"],
+    "widgets_lock": ["En la pantalla bloqueada", "Consulta el último llanto"],
+    "records": ["¿Cuándo lloró?", "Consúltalo cuando quieras"],
+    "monitor_list": ["Todas tus habitaciones", "En un solo lugar"],
+    "paired_people": ["Tú decides", "Quién puede ver tus cámaras"],
+    "qr_code": ["Escanea el código QR", "Conéctate al instante"]
+  },
+  "ko": {
+    "widgets_home": ["한눈에 확인", "홈 화면에서 바로"],
+    "widgets_lock": ["잠금 화면에서도", "최근 울음 확인"],
+    "records": ["언제 울었는지", "나중에도 확인"],
+    "monitor_list": ["집 안의 모든 방", "한곳에서 확인"],
+    "paired_people": ["볼 수 있는 사람", "언제든 관리"],
+    "qr_code": ["QR 코드로", "바로 연결"]
+  },
+  "pt-BR": {
+    "widgets_home": ["De relance", "Na tela de início"],
+    "widgets_lock": ["Na tela bloqueada", "Veja o último choro"],
+    "records": ["Quando chorou?", "Confira a hora depois"],
+    "monitor_list": ["Todos os cômodos", "Em um só lugar"],
+    "paired_people": ["Você decide", "Quem pode ver as câmeras"],
+    "qr_code": ["Escaneie o código QR", "Conecte na hora"]
+  }
+}

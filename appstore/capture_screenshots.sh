@@ -1,10 +1,24 @@
 #!/bin/bash
 # App Store 用・加工なしスクリーンショット自動撮影（6.7" = iPhone 16 Pro Max）
-# 各言語の raw 画像を appstore/screenshots/raw/<locale>/ に保存
+# 各言語の raw 画像を appstore/screenshots/v3/raw/<locale>/ に保存
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SIM_ID="${SIM_ID:-84443A16-8E0D-430F-9910-552F9AD1F7B8}"
+if [[ -z "${SIM_ID:-}" ]]; then
+  SIM_ID="$(xcrun simctl list devices available -j | python3 -c '
+import json
+import sys
+
+devices = json.load(sys.stdin)["devices"]
+matches = [
+    device for runtime in reversed(list(devices.values())) for device in runtime
+    if device["name"] == "iPhone 16 Pro Max" and device.get("isAvailable")
+]
+if not matches:
+    sys.exit("iPhone 16 Pro Max が見つかりません。SIM_ID を指定してください。")
+print(next((d for d in matches if d["state"] == "Booted"), matches[0])["udid"])
+')"
+fi
 BUNDLE_ID="com.itoguchi.MioCam"
 DERIVED="$ROOT/.derivedData"
 
@@ -23,30 +37,29 @@ locale_to_apple_lang() {
   esac
 }
 
-screens=(qr_code camera_settings role_selection monitor_list live_nursery live_livingroom)
-screen_files=(
-  "01_qr_code"
-  "02_camera_settings"
-  "03_role_selection"
-  "04_monitor_list"
-  "05_live_nursery"
-  "06_live_livingroom"
-)
+screens=(live_nursery live_livingroom widgets_home widget_large widgets_lock records monitor_list paired_people qr_code)
 
-if [[ ! -f "$ROOT/MioCam.xcodeproj/project.pbxproj" ]]; then
-  echo "==> Xcode プロジェクト生成"
-  (cd "$ROOT" && xcodegen generate)
+if [[ -n "${APP_PATH:-}" ]]; then
+  APP="$APP_PATH"
+else
+  if [[ ! -f "$ROOT/MioCam.xcodeproj/project.pbxproj" ]]; then
+    echo "==> Xcode プロジェクト生成"
+    (cd "$ROOT" && xcodegen generate)
+  fi
+
+  echo "==> ビルド中..."
+  xcodebuild \
+    -project "$ROOT/MioCam.xcodeproj" \
+    -scheme MioCam \
+    -destination "platform=iOS Simulator,id=$SIM_ID" \
+    -derivedDataPath "$DERIVED" \
+    build > /dev/null
+  APP="$DERIVED/Build/Products/Debug-iphonesimulator/MioCam.app"
 fi
-
-echo "==> ビルド中..."
-xcodebuild \
-  -project "$ROOT/MioCam.xcodeproj" \
-  -scheme MioCam \
-  -destination "platform=iOS Simulator,id=$SIM_ID" \
-  -derivedDataPath "$DERIVED" \
-  build > /dev/null
-
-APP="$DERIVED/Build/Products/Debug-iphonesimulator/MioCam.app"
+if [[ ! -d "$APP" ]]; then
+  echo "アプリが見つかりません: $APP" >&2
+  exit 1
+fi
 
 echo "==> シミュレータ準備..."
 xcrun simctl shutdown "$SIM_ID" 2>/dev/null || true
@@ -63,7 +76,7 @@ xcrun simctl status_bar "$SIM_ID" override \
 
 for locale in "${LOCALES[@]}"; do
   apple_lang="$(locale_to_apple_lang "$locale")"
-  OUT_DIR="$ROOT/appstore/screenshots/raw/$locale"
+  OUT_DIR="$ROOT/appstore/screenshots/v3/raw/$locale"
   mkdir -p "$OUT_DIR"
 
   echo ""
@@ -76,24 +89,20 @@ for locale in "${LOCALES[@]}"; do
   xcrun simctl install "$SIM_ID" "$APP"
   xcrun simctl privacy "$SIM_ID" grant notifications "$BUNDLE_ID" 2>/dev/null || true
 
-  for i in "${!screens[@]}"; do
-    screen="${screens[$i]}"
-    outfile_name="${screen_files[$i]}.png"
+  for screen in "${screens[@]}"; do
+    outfile_name="$screen.png"
     echo "  撮影: $screen"
-    xcrun simctl terminate "$SIM_ID" "$BUNDLE_ID" 2>/dev/null || true
-    xcrun simctl spawn "$SIM_ID" defaults write "$BUNDLE_ID" APPSTORE_SCREENSHOT "$screen"
-    sleep 1
-    xcrun simctl launch --terminate-running-process "$SIM_ID" "$BUNDLE_ID" -AppleLanguages "($apple_lang)"
+    xcrun simctl launch --terminate-running-process "$SIM_ID" "$BUNDLE_ID" \
+      -AppStoreScreenshot "$screen" -AppleLanguages "($apple_lang)"
     sleep 4
     outfile="$OUT_DIR/$outfile_name"
     xcrun simctl io "$SIM_ID" screenshot "$outfile"
     echo "    → $outfile"
   done
 
-  xcrun simctl spawn "$SIM_ID" defaults delete "$BUNDLE_ID" APPSTORE_SCREENSHOT 2>/dev/null || true
 done
 
 xcrun simctl status_bar "$SIM_ID" clear 2>/dev/null || true
 
 echo ""
-echo "完了: appstore/screenshots/raw/ に ${#LOCALES[@]} 言語 × ${#screens[@]} 枚を保存しました。"
+echo "完了: appstore/screenshots/v3/raw/ に ${#LOCALES[@]} 言語 × ${#screens[@]} 枚を保存しました。"
