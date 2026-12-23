@@ -108,7 +108,44 @@ class AuthenticationService: NSObject, ObservableObject {
     }
     
     /// サインアウト
+    private(set) var isSigningOut = false
+
     func signOut() throws {
+        Task { [weak self] in
+            do {
+                try await self?.signOut()
+            } catch {
+                print("サインアウトに失敗しました: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func signOut() async throws {
+        guard !isSigningOut else { return }
+        guard let userId = auth.currentUser?.uid else {
+            try auth.signOut()
+            return
+        }
+        isSigningOut = true
+        defer { isSigningOut = false }
+
+        // オフラインでも認証の終了が止まらないよう、後片付けを待つ時間に上限を設ける。
+        let (completion, signal) = AsyncStream<Void>.makeStream()
+        let cleanup = Task {
+            async let widget: Void = WidgetSync.shared.disable()
+            async let device: Void = PushNotificationService.shared.unregisterMonitorDevice(userId: userId)
+            _ = await (widget, device)
+            signal.finish()
+        }
+        let timeout = Task {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            signal.finish()
+        }
+        for await _ in completion {}
+        timeout.cancel()
+        cleanup.cancel()
+
+        guard auth.currentUser?.uid == userId else { return }
         try auth.signOut()
     }
 

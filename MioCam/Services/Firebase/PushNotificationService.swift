@@ -27,50 +27,66 @@ class PushNotificationService: NSObject {
         UNUserNotificationCenter.current().delegate = self
         messaging.delegate = self
 
-        guard AppStoreScreenshotLaunch.current == nil else { return }
-
-        // 通知許可をリクエスト
-        requestNotificationPermission()
-
-        // APNsトークンを取得
-        getAPNSToken()
     }
-    
-    /// 通知許可をリクエスト
-    private func requestNotificationPermission() {
-        guard AppStoreScreenshotLaunch.current == nil else { return }
 
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
-            if let error = error {
-                print("Error requesting notification permission: \(error)")
-                return
-            }
-            
-            if granted {
-                DispatchQueue.main.async {
-                    UIApplication.shared.registerForRemoteNotifications()
-                }
-            }
+    @MainActor private var registration: (userId: String, soundAlerts: Bool)?
+    @MainActor private var registrationID = UUID()
+
+    @MainActor
+    func registerMonitorDevice(userId: String, soundAlerts: Bool) async {
+        guard AppStoreScreenshotLaunch.current == nil,
+              !AuthenticationService.shared.isSigningOut,
+              AuthenticationService.shared.currentUser?.uid == userId else { return }
+        registration = (userId, soundAlerts)
+        let id = UUID()
+        registrationID = id
+        do {
+            let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            guard registrationID == id else { return }
+            if granted { UIApplication.shared.registerForRemoteNotifications() }
+            let token = try await messaging.token()
+            guard registrationID == id else { return }
+            await updateMonitorToken(token)
+        } catch {
+            print("モニター通知の登録に失敗しました: \(error.localizedDescription)")
         }
     }
-    
-    /// APNsトークンを取得
-    private func getAPNSToken() {
-        messaging.token { token, error in
-            if let error = error {
-                print("Error fetching FCM registration token: \(error)")
-                return
-            }
-            
-            if let token = token {
-                #if DEBUG
-                print("FCM registration token: \(token)")
-                #endif
-                // トークンは後でカメラ登録時にFirestoreに保存される
-            }
+
+    @MainActor
+    private func updateMonitorToken(_ token: String) async {
+        guard let registration, !AuthenticationService.shared.isSigningOut,
+              AuthenticationService.shared.currentUser?.uid == registration.userId,
+              let document = monitorDocument(userId: registration.userId) else { return }
+        do {
+            try await document.setData([
+                "token": token,
+                "soundAlerts": registration.soundAlerts,
+                "updatedAt": FieldValue.serverTimestamp()
+            ])
+        } catch {
+            print("モニター通知の更新に失敗しました: \(error.localizedDescription)")
         }
     }
-    
+
+    @MainActor
+    func unregisterMonitorDevice(userId: String) async {
+        if registration?.userId == userId {
+            registration = nil
+            registrationID = UUID()
+        }
+        do {
+            try await monitorDocument(userId: userId)?.delete()
+        } catch {
+            print("モニター通知の登録解除に失敗しました: \(error.localizedDescription)")
+        }
+    }
+
+    @MainActor
+    private func monitorDocument(userId: String) -> DocumentReference? {
+        guard let deviceID = UIDevice.current.identifierForVendor?.uuidString else { return nil }
+        return db.collection("users").document(userId).collection("devices").document(deviceID)
+    }
+
     /// FCMトークンをカメラドキュメントに保存
     func saveTokenToCamera(cameraId: String) async throws {
         // messaging.token()はStringを返す（Optionalではない）
@@ -90,17 +106,20 @@ extension PushNotificationService: UNUserNotificationCenterDelegate {
     }
     
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        // 通知をタップした場合の処理
-        completionHandler()
+        let cameraId = response.notification.request.content.userInfo["cameraId"] as? String
+        Task { @MainActor in
+            defer { completionHandler() }
+            guard let cameraId, DeepLink.isValidCameraID(cameraId),
+                  let url = URL(string: "miocam://camera/\(cameraId)") else { return }
+            DeepLinkRouter.shared.open(url)
+        }
     }
 }
 
 // MARK: - MessagingDelegate
 extension PushNotificationService: MessagingDelegate {
     func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
-        #if DEBUG
-        print("Firebase registration token: \(String(describing: fcmToken))")
-        #endif
-        // トークンが更新された場合の処理
+        guard let fcmToken else { return }
+        Task { @MainActor in await updateMonitorToken(fcmToken) }
     }
 }
