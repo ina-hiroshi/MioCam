@@ -249,7 +249,7 @@ class CameraViewModel: ObservableObject {
         let olderSessions = connectedMonitors.filter {
             $0.isOlderSession(than: sessionId, monitorUserId: session.monitorUserId, monitorDeviceId: session.monitorDeviceId)
         }
-        closeMonitorSessions(ids: Set(olderSessions.map(\.id)), cameraId: cameraId, playSound: false)
+        closeMonitorSessions(ids: Set(olderSessions.map(\.id)), cameraId: cameraId, stopsCaptureWhenEmpty: false)
 
         do {
             // カメラが停止中（省電力）の場合は再起動
@@ -611,7 +611,7 @@ class CameraViewModel: ObservableObject {
         ids: Set<String>,
         cameraId: String,
         deleteFromFirestore: Bool = true,
-        playSound: Bool = true
+        stopsCaptureWhenEmpty: Bool = true
     ) {
         guard !ids.isEmpty else { return }
         for id in ids {
@@ -628,9 +628,10 @@ class CameraViewModel: ObservableObject {
             Task.detached {
                 try? await CameraFirestoreService.shared.updateConnectedMonitorCount(cameraId: cameraId, count: count)
             }
-            if count == 0 {
+            // つなぎ直しでは直後に同じ端末が接続するので、撮影を止めない（止めると新しい接続の映像が出ない）
+            if count == 0 && stopsCaptureWhenEmpty {
                 CameraCaptureService.shared.stopCapture()
-                if playSound { playDisconnectionSound() }
+                playDisconnectionSound()
             }
         }
 

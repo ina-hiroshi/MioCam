@@ -3,6 +3,7 @@ import {onSchedule} from "firebase-functions/v2/scheduler";
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import {onCall, HttpsError} from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
+import {FieldValue, Timestamp} from "firebase-admin/firestore";
 
 admin.initializeApp();
 
@@ -264,7 +265,7 @@ export const verifyPairingAndCreateLink = onCall(
         monitorUserId,
         cameraId,
         cameraDeviceName: cameraData.deviceName ?? "",
-        pairedAt: admin.firestore.FieldValue.serverTimestamp(),
+        pairedAt: FieldValue.serverTimestamp(),
         isActive: true,
       }, {merge: true});
       return {deviceName: cameraData.deviceName ?? ""};
@@ -383,7 +384,7 @@ export const listCameraMonitors = onCall(
       return {
         monitorUserId,
         displayName: typeof displayName === "string" ? displayName : null,
-        pairedAt: pairedAt instanceof admin.firestore.Timestamp ?
+        pairedAt: pairedAt instanceof Timestamp ?
           pairedAt.toMillis() : null,
       };
     }));
