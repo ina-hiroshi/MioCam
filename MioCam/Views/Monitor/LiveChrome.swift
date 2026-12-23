@@ -29,6 +29,7 @@ struct LiveChrome: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @GestureState private var holdingMic = false
     @State private var dimmed = false
+    @ScaledMetric(relativeTo: .caption2) private var controlSize: CGFloat = 56
 
     private var displayName: String {
         let suffix = "のカメラ"
@@ -210,32 +211,34 @@ struct LiveChrome: View {
         }
         .buttonStyle(.plain)
         .padding(6)
-        .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 24)))
+        .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 34)))
     }
 
-    /// アイコンと文字を1つにまとめたボタン。押せる範囲は地の全体
+    /// 丸の中にアイコンと文字を収めたボタン。丸の全体を押せる
     private func control(_ symbol: String, title: String, talk: Bool = false) -> some View {
-        VStack(spacing: 1) {
+        VStack(spacing: 0) {
             Image(systemName: symbol)
                 .font(.body.weight(.medium))
-                .frame(height: 22)
+                .frame(height: controlSize * 0.38)
                 .accessibilityHidden(true)
-            Text(title).font(.caption.weight(.medium)).multilineTextAlignment(.center)
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, 8)
-        .frame(minWidth: 56, minHeight: isLandscape ? 44 : 48)
-        .frame(maxWidth: isLandscape || typeSize.isAccessibilitySize ? nil : .infinity)
+        .padding(.horizontal, 6)
+        .frame(width: controlSize, height: controlSize)
         .background {
-            let shape = RoundedRectangle(cornerRadius: 18)
             if talk {
-                shape.fill(isMicActive ? Color(red: 140.0 / 255, green: 57.0 / 255, blue: 13.0 / 255)
-                                       : Color.mioAccent)
+                Circle().fill(isMicActive ? Color(red: 140.0 / 255, green: 57.0 / 255, blue: 13.0 / 255)
+                                          : Color.mioAccent)
                     .environment(\.colorScheme, .light)
             } else {
-                shape.fill(.white.opacity(0.12))
+                Circle().fill(.white.opacity(0.12))
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .contentShape(Circle())
+        .frame(maxWidth: isLandscape || typeSize.isAccessibilitySize ? nil : .infinity)
     }
 
     private func stateLabel(_ enabled: Bool) -> String {
