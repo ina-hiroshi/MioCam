@@ -8,6 +8,7 @@ struct CameraRow: View {
     let batteryLevel: Int?
     let latest: CareEvent?
     let lastSeen: Date?
+    var referenceDate: Date = Date()
 
     private var status: String {
         isOnline ? String(localized: "online") : String(localized: "offline")
@@ -27,7 +28,7 @@ struct CameraRow: View {
                 if !isOnline, let lastSeen {
                     Text(String(
                         format: String(localized: "last_seen_format", table: "Monitor"),
-                        monitorDayAndTime(lastSeen)
+                        monitorDayAndTime(lastSeen, referenceDate: referenceDate)
                     ))
                 } else if isOnline {
                     if let batteryLevel {
@@ -62,11 +63,12 @@ struct CameraRow: View {
     }
 }
 
-private func monitorDayAndTime(_ date: Date) -> String {
+private func monitorDayAndTime(_ date: Date, referenceDate: Date) -> String {
     let calendar = Calendar.current
     let time = date.formatted(date: .omitted, time: .shortened)
-    if calendar.isDateInToday(date) { return time }
-    if calendar.isDateInYesterday(date) {
+    if calendar.isDate(date, inSameDayAs: referenceDate) { return time }
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: referenceDate),
+       calendar.isDate(date, inSameDayAs: yesterday) {
         return "\(String(localized: "yesterday", table: "Monitor")) \(time)"
     }
     return date.formatted(date: .abbreviated, time: .shortened)

@@ -55,17 +55,7 @@ struct AppStoreScreenshotHostView: View {
             case .liveNursery, .liveLivingroom:
                 AppStoreMockLiveView(isLivingRoom: screen == .liveLivingroom)
             case .widgetsHome, .widgetLarge, .widgetsLock:
-                AppStoreMockFeed(imageName: "AppStoreMockFeedLivingRoom", blurRadius: 26)
-                    .overlay(alignment: .top) {
-                        if screen == .widgetsLock {
-                            Text(verbatim: "9:41")
-                                .font(.largeTitle.weight(.semibold).monospacedDigit())
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                                .foregroundStyle(Color.mioTextPrimary)
-                                .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 16))
-                        }
-                    }
+                AppStoreMockWidgetsView(screen: screen)
             case .records:
                 NavigationStack { AppStoreMockRecordsView() }
             case .monitorList:
@@ -78,6 +68,7 @@ struct AppStoreScreenshotHostView: View {
                 RoleSelectionView()
             }
         }
+        .preferredColorScheme(.light)
         .statusBarHidden(false)
     }
 }

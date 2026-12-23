@@ -103,6 +103,7 @@ struct RecordsList: View {
     var isLoading = false
     var loadFailed = false
     var onRetry: () -> Void = {}
+    var referenceDate: Date = Date()
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var filter = Filter.all
@@ -233,8 +234,14 @@ struct RecordsList: View {
     }
 
     private func dayTitle(_ day: Date) -> String {
-        if Calendar.current.isDateInToday(day) { return String(localized: "today", table: "Monitor") }
-        if Calendar.current.isDateInYesterday(day) { return String(localized: "yesterday", table: "Monitor") }
+        let calendar = Calendar.current
+        if calendar.isDate(day, inSameDayAs: referenceDate) {
+            return String(localized: "today", table: "Monitor")
+        }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: referenceDate),
+           calendar.isDate(day, inSameDayAs: yesterday) {
+            return String(localized: "yesterday", table: "Monitor")
+        }
         return day.formatted(date: .abbreviated, time: .omitted)
     }
 }

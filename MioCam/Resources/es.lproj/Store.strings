@@ -16,3 +16,4 @@
 "add_person" = "Mostrar código QR para añadir a alguien";
 "paired_people" = "Personas con acceso";
 "revoke" = "Revocar";
+"lock_last_cry" = "Último llanto: %@";

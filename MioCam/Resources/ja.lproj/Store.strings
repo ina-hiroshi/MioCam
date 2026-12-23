@@ -16,3 +16,4 @@
 "add_person" = "QRコードを表示して人を追加";
 "paired_people" = "見られる人";
 "revoke" = "取り消す";
+"lock_last_cry" = "泣き声から%@";

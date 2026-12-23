@@ -28,6 +28,24 @@ enum AppStoreMockData {
     static var referenceTime: Date { date(day: 4, hour: 9, minute: 41) }
     static var entryLastSeen: Date { date(day: 3, hour: 22, minute: 40) }
 
+    static func widgetCamera(_ id: String, battery: Int) -> WidgetCamera {
+        let events = records.reversed().filter { $0.cameraId == id }.map { event in
+            let kind: WidgetVoice
+            switch event.kind {
+            case .cry: kind = .cry
+            case .bark: kind = .bark
+            case .meow: kind = .meow
+            }
+            return WidgetEvent(kind: kind, at: event.occurredAt)
+        }
+        let start = referenceTime.addingTimeInterval(-CareTimeline.duration)
+        return WidgetCamera(
+            id: id, name: cameraNames[id, default: ""], isOnline: true,
+            lastSeenAt: referenceTime, batteryLevel: battery, lastEvent: events.last,
+            events: events.filter { $0.at >= start && $0.at <= referenceTime }
+        )
+    }
+
     private static func date(day: Int, hour: Int, minute: Int) -> Date {
         Calendar(identifier: .gregorian).date(from: DateComponents(
             year: 2025, month: 12, day: day, hour: hour, minute: minute
@@ -73,8 +91,9 @@ struct AppStoreMockMonitorListView: View {
         List {
             Section {
                 camera(AppStoreMockData.nurseryID, online: true, battery: 82,
-                       latest: AppStoreMockData.records.first)
-                camera(AppStoreMockData.livingRoomID, online: true, battery: 15)
+                       latest: AppStoreMockData.records.first { $0.cameraId == AppStoreMockData.nurseryID })
+                camera(AppStoreMockData.livingRoomID, online: true, battery: 15,
+                       latest: AppStoreMockData.records.first { $0.cameraId == AppStoreMockData.livingRoomID })
                 camera(AppStoreMockData.entryID, online: false, battery: nil,
                        lastSeen: AppStoreMockData.entryLastSeen)
             }
@@ -107,7 +126,8 @@ struct AppStoreMockMonitorListView: View {
     ) -> some View {
         CameraRow(
             name: AppStoreMockData.cameraNames[id, default: ""],
-            isOnline: online, batteryLevel: battery, latest: latest, lastSeen: lastSeen
+            isOnline: online, batteryLevel: battery, latest: latest, lastSeen: lastSeen,
+            referenceDate: AppStoreMockData.referenceTime
         )
         .listRowBackground(Color.mioSecondaryBg)
     }
@@ -121,7 +141,8 @@ struct AppStoreMockRecordsView: View {
             records: AppStoreMockData.records,
             cameraNames: AppStoreMockData.cameraNames,
             hasMore: false,
-            onLoadMore: {}
+            onLoadMore: {},
+            referenceDate: AppStoreMockData.referenceTime
         )
         .navigationTitle(String(localized: "records", table: "Store"))
         .toolbar {
