@@ -9,6 +9,7 @@ struct LiveOverlay: View {
     var controlsVisible = true
     var isLandscape = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
 
     @State private var showingMore = false
@@ -23,6 +24,8 @@ struct LiveOverlay: View {
         session.phase == .live && session.offlineMessage == nil && session.errorMessage == nil
             && (session.videoTrack != nil || session.isAudioOnly)
     }
+
+    private var soundEvent: CareEvent? { viewModel.latestEvents[cameraLink.cameraId] }
 
     var body: some View {
         ZStack {
@@ -46,10 +49,11 @@ struct LiveOverlay: View {
                         showMore: { showingMore = true }
                     ),
                     showsLiveControls: showsLiveControls,
-                    showsPhoto: session.videoTrack != nil && !session.isAudioOnly
+                    showsPhoto: session.videoTrack != nil && !session.isAudioOnly,
+                    soundEvent: showsLiveControls && !session.isAudioOnly ? soundEvent : nil
                 )
             }
-            LiveStatusOverlay(session: session)
+            LiveStatusOverlay(session: session, soundEvent: session.isAudioOnly && showsLiveControls ? soundEvent : nil)
                 .padding(.top, showsLiveControls ? 0 : 44)
             if showingSavedPhoto {
                 Text(String(localized: "photo_saved", table: "Live"))
@@ -62,6 +66,29 @@ struct LiveOverlay: View {
                     .padding(12)
                     .allowsHitTesting(false)
             }
+        }
+        .overlay(alignment: .topLeading) {
+            if !controlsVisible && showsLiveControls && !session.isAudioOnly {
+                LiveSoundTimeline(event: soundEvent) { state in
+                    ZStack(alignment: .topLeading) {
+                        if let state, state.isNew {
+                            LiveSoundBadge(state: state).transition(.opacity)
+                        }
+                    }
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: state?.isNew == true)
+                }
+                // ヘッダーが隠れても札の位置をそろえる。
+                .padding(.leading, 12)
+                .padding(.top, 44 + 8 + (isLandscape ? 20 : 0))
+                .environment(\.colorScheme, .dark)
+                .allowsHitTesting(false)
+            }
+        }
+        .onChange(of: soundEvent?.id) { _ in
+            guard showsLiveControls,
+                  let state = SoundNoticeState.resolve(event: soundEvent, now: Date()),
+                  state.isNew else { return }
+            UIAccessibility.post(notification: .announcement, argument: state.name)
         }
         .sheet(isPresented: $showingMore) {
             LiveMoreSheet(session: session, viewModel: viewModel, cameraLink: cameraLink, onDisconnect: onClose)

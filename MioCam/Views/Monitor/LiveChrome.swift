@@ -22,6 +22,7 @@ struct LiveChrome: View {
     let actions: LiveChromeActions
     var showsLiveControls = true
     var showsPhoto = true
+    var soundEvent: CareEvent? = nil
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -41,9 +42,9 @@ struct LiveChrome: View {
     var body: some View {
         Group {
             if #available(iOS 26, *), !reduceTransparency {
-                GlassEffectContainer(spacing: 8) { layout }
+                GlassEffectContainer(spacing: 8) { timedLayout }
             } else {
-                layout
+                timedLayout
             }
         }
         .padding(.horizontal, 12)
@@ -58,21 +59,28 @@ struct LiveChrome: View {
         .onDisappear { if isMicActive { actions.setMic(false) } }
     }
 
-    private var layout: some View {
+    private var timedLayout: some View {
+        LiveSoundTimeline(event: soundEvent) { state in
+            layout(state)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: state != nil)
+        }
+    }
+
+    private func layout(_ sound: SoundNoticeState?) -> some View {
         Group {
             if !showsLiveControls {
                 closeButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else if typeSize.isAccessibilitySize {
                 ScrollView {
                     VStack(spacing: 8) {
-                        header
+                        headerWithSound(sound)
                         controlBar(vertical: true)
                     }
                     .frame(maxWidth: .infinity)
                 }
             } else if isLandscape {
                 HStack(spacing: 8) {
-                    header.frame(maxHeight: .infinity, alignment: .top)
+                    headerWithSound(sound).frame(maxHeight: .infinity, alignment: .top)
                     ViewThatFits(in: .vertical) {
                         controlBar(vertical: true)
                         ScrollView { controlBar(vertical: true) }
@@ -82,17 +90,26 @@ struct LiveChrome: View {
             } else {
                 ViewThatFits(in: .vertical) {
                     VStack(spacing: 8) {
-                        header
+                        headerWithSound(sound)
                         Spacer(minLength: 8)
                         controlBar(vertical: false)
                     }
                     ScrollView {
                         VStack(spacing: 8) {
-                            header
+                            headerWithSound(sound)
                             controlBar(vertical: false)
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder private func headerWithSound(_ sound: SoundNoticeState?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if let sound {
+                LiveSoundBadge(state: sound).transition(.opacity)
             }
         }
     }
@@ -255,7 +272,7 @@ struct LiveChrome: View {
 
 /// 映像に重ねる部品の地。ガラスは部品そのものに付ける。
 /// `background` の中に置くと、`GlassEffectContainer` がガラスをアイコンの手前に描き、タップも届かなくなる
-private struct LiveSurface<Surface: InsettableShape>: ViewModifier {
+struct LiveSurface<Surface: InsettableShape>: ViewModifier {
     let shape: Surface
 
     func body(content: Content) -> some View {

@@ -2,6 +2,9 @@ import SwiftUI
 
 struct LiveStatusOverlay: View {
     @ObservedObject var session: LiveSession
+    var soundEvent: CareEvent? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @MainActor
     static func isRequired(for session: LiveSession) -> Bool {
@@ -11,15 +14,18 @@ struct LiveStatusOverlay: View {
 
     var body: some View {
         if Self.isRequired(for: session) {
-            ViewThatFits(in: .vertical) {
-                card.fixedSize(horizontal: false, vertical: true)
-                ScrollView { card.frame(maxWidth: .infinity) }
+            LiveSoundTimeline(event: soundEvent) { sound in
+                ViewThatFits(in: .vertical) {
+                    card(sound).fixedSize(horizontal: false, vertical: true)
+                    ScrollView { card(sound).frame(maxWidth: .infinity) }
+                }
+                .padding(.horizontal, 12)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: sound != nil)
             }
-            .padding(.horizontal, 12)
         }
     }
 
-    private var card: some View {
+    private func card(_ sound: SoundNoticeState?) -> some View {
         VStack(spacing: 12) {
             if let message = session.offlineMessage {
                 Label(message, systemImage: "exclamationmark.circle")
@@ -36,6 +42,9 @@ struct LiveStatusOverlay: View {
                     Label(String(localized: "timed_out", table: "Live"), systemImage: "clock")
                     retryButton
                 case .live where session.isAudioOnly:
+                    if let sound {
+                        LiveSoundPanel(state: sound).transition(.opacity)
+                    }
                     Label(String(localized: "audio_only_status", table: "Live"), systemImage: "waveform")
                     Button { session.setAudioOnly(false) } label: {
                         Text(String(localized: "restore_video", table: "Live")).frame(minHeight: 44)
