@@ -3,6 +3,7 @@ import SwiftUI
 struct LiveStatusOverlay: View {
     @ObservedObject var session: LiveSession
     var soundEvent: CareEvent? = nil
+    var isLandscape = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -43,7 +44,7 @@ struct LiveStatusOverlay: View {
                     retryButton
                 case .live where session.isAudioOnly:
                     if let sound {
-                        LiveSoundPanel(state: sound).transition(.opacity)
+                        LiveSoundPanel(state: sound, isLandscape: isLandscape).transition(.opacity)
                     }
                     Label(String(localized: "audio_only_status", table: "Live"), systemImage: "waveform")
                     Button { session.setAudioOnly(false) } label: {

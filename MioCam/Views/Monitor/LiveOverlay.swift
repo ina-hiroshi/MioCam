@@ -53,21 +53,6 @@ struct LiveOverlay: View {
                     soundEvent: showsLiveControls && !session.isAudioOnly ? soundEvent : nil
                 )
             }
-            LiveStatusOverlay(session: session, soundEvent: session.isAudioOnly && showsLiveControls ? soundEvent : nil)
-                .padding(.top, showsLiveControls ? 0 : 44)
-            if showingSavedPhoto {
-                Text(String(localized: "photo_saved", table: "Live"))
-                    .font(.body)
-                    .foregroundStyle(Color.mioTextPrimary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 12))
-                    .padding(12)
-                    .allowsHitTesting(false)
-            }
-        }
-        .overlay(alignment: .topLeading) {
             if !controlsVisible && showsLiveControls && !session.isAudioOnly {
                 LiveSoundTimeline(event: soundEvent) { state in
                     ZStack(alignment: .topLeading) {
@@ -80,8 +65,23 @@ struct LiveOverlay: View {
                 // ヘッダーが隠れても札の位置をそろえる。
                 .padding(.leading, 12)
                 .padding(.top, 44 + 8 + (isLandscape ? 20 : 0))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .environment(\.colorScheme, .dark)
                 .allowsHitTesting(false)
+            }
+            LiveStatusOverlay(session: session, soundEvent: session.isAudioOnly && showsLiveControls ? soundEvent : nil,
+                              isLandscape: isLandscape)
+                .padding(.top, showsLiveControls ? 0 : 44)
+            if showingSavedPhoto {
+                Text(String(localized: "photo_saved", table: "Live"))
+                    .font(.body)
+                    .foregroundStyle(Color.mioTextPrimary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.mioPrimary, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(12)
+                    .allowsHitTesting(false)
             }
         }
         .onChange(of: soundEvent?.id) { _ in

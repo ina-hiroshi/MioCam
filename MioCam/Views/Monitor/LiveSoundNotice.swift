@@ -27,7 +27,9 @@ struct SoundNoticeState {
         case 1..<60: components = DateComponents(minute: -minutes)
         default: components = DateComponents(hour: -(minutes / 60))
         }
-        return formatter.localizedString(from: components)
+        let text = formatter.localizedString(from: components)
+        // 日本語では「5 分前」と空白が入るので詰め、ウィジェットの「29分」とそろえる
+        return locale.identifier.hasPrefix("ja") ? text.filter { !$0.isWhitespace } : text
     }
 }
 
@@ -65,17 +67,21 @@ struct LiveSoundBadge: View {
 
 struct LiveSoundPanel: View {
     let state: SoundNoticeState
+    /// 横向きは高さが足りないので、1行に並べる
+    var isLandscape = false
     @Environment(\.locale) private var locale
 
     var body: some View {
         let time = state.relativeTime(locale: locale)
-        VStack(spacing: 8) {
+        let layout = isLandscape ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 8))
+        layout {
             Image(systemName: state.icon).font(.largeTitle)
             Text(state.name).font(.title.weight(.bold))
             Text(time).font(.title3)
         }
         .padding(state.isNew ? 16 : 0)
-        .frame(maxWidth: state.isNew ? .infinity : nil)
+        // 横向きと iPad で、右端の操作を覆わない幅にする
+        .frame(maxWidth: state.isNew ? 420 : nil)
         .background {
             if state.isNew {
                 RoundedRectangle(cornerRadius: 16).fill(Color.mioAccent)
