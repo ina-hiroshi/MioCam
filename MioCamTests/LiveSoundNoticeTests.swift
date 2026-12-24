@@ -25,6 +25,13 @@ final class LiveSoundNoticeTests: XCTestCase {
         XCTAssertEqual(state?.isNew, true)
     }
 
+    func testRelativeTimeUsesMinutesThenHours() {
+        let ja = Locale(identifier: "ja")
+        XCTAssertEqual(notice(secondsAgo: 5)?.relativeTime(locale: ja), "今")
+        XCTAssertEqual(notice(secondsAgo: 5 * 60)?.relativeTime(locale: ja), "5分前")
+        XCTAssertEqual(notice(secondsAgo: 150 * 60)?.relativeTime(locale: ja), "2時間前")
+    }
+
     private func notice(secondsAgo: TimeInterval) -> SoundNoticeState? {
         let event = CareEvent(id: "event", cameraId: "camera", kind: .cry,
                               occurredAt: now.addingTimeInterval(-secondsAgo))

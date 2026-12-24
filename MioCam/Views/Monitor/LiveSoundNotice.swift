@@ -21,7 +21,12 @@ struct SoundNoticeState {
         formatter.locale = locale
         formatter.dateTimeStyle = .named
         let minutes = Int(elapsed / 60)
-        let components = minutes == 0 ? DateComponents(second: 0) : DateComponents(minute: -minutes)
+        let components: DateComponents
+        switch minutes {
+        case 0: components = DateComponents(second: 0)
+        case 1..<60: components = DateComponents(minute: -minutes)
+        default: components = DateComponents(hour: -(minutes / 60))
+        }
         return formatter.localizedString(from: components)
     }
 }
