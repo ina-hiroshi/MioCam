@@ -10,6 +10,7 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
     private var controller: AVPictureInPictureController?
     private var possibleObservation: NSKeyValueObservation?
     private var track: RTCVideoTrack?
+    private var isRendering = false
     private var isEnabled = true
     var onStateChange: ((Bool, Bool) -> Void)?
 
@@ -26,6 +27,7 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
         if enabled {
             if let sourceView { makeController(for: sourceView) }
         } else {
+            stopRendering()
             controller?.canStartPictureInPictureAutomaticallyFromInline = false
             controller?.stopPictureInPicture()
             possibleObservation = nil
@@ -35,10 +37,11 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
     }
 
     private func makeController(for view: UIView) {
+        stopRendering()
         content.preferredContentSize = CGSize(width: 640, height: 360)
         let display = PictureInPictureDisplayView()
         display.displayLayer.videoGravity = .resizeAspect
-        renderer.layer = display.displayLayer
+        display.layer.addSublayer(display.displayLayer)
         content.view = display
         let source = AVPictureInPictureController.ContentSource(activeVideoCallSourceView: view,
                                                                  contentViewController: content)
@@ -53,9 +56,9 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
 
     func setTrack(_ track: RTCVideoTrack?) {
         guard self.track !== track else { return }
-        self.track?.remove(renderer)
+        if isRendering { self.track?.remove(renderer) }
         self.track = track
-        track?.add(renderer)
+        if isRendering { track?.add(renderer) }
         controller?.canStartPictureInPictureAutomaticallyFromInline = track != nil
         publishState()
     }
@@ -70,16 +73,43 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
     }
 
     func stop() {
+        stopRendering()
         setTrack(nil)
         controller?.stopPictureInPicture()
     }
 
+    private func stopRendering() {
+        guard isRendering else { return }
+        isRendering = false
+        track?.remove(renderer)
+        renderer.display = nil
+    }
+
+    func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        guard pictureInPictureController === controller, isEnabled, !isRendering,
+              let display = content.view as? PictureInPictureDisplayView else { return }
+        display.displayLayer.flushAndRemoveImage()
+        renderer.display = display
+        isRendering = true
+        track?.add(renderer)
+    }
+
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        guard pictureInPictureController === controller else { return }
         if track == nil || !isEnabled { pictureInPictureController.stopPictureInPicture() }
         publishState()
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        guard pictureInPictureController === controller else { return }
+        stopRendering()
+        publishState()
+    }
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
+                                    failedToStartPictureInPictureWithError error: Error) {
+        guard pictureInPictureController === controller else { return }
+        stopRendering()
         publishState()
     }
 
@@ -90,12 +120,32 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
 }
 
 private final class PictureInPictureDisplayView: UIView {
-    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
-    var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+    let displayLayer = AVSampleBufferDisplayLayer()
+    var rotation: RTCVideoRotation = ._0 {
+        didSet {
+            guard rotation != oldValue else { return }
+            setNeedsLayout()
+            layoutIfNeeded()
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if rotation == ._90 || rotation == ._270 {
+            displayLayer.bounds = CGRect(x: 0, y: 0, width: bounds.height, height: bounds.width)
+        } else {
+            displayLayer.bounds = bounds
+        }
+        displayLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        displayLayer.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat(rotation.rawValue) * .pi / 180))
+        CATransaction.commit()
+    }
 }
 
 private final class PictureInPictureRenderer: NSObject, RTCVideoRenderer {
-    weak var layer: AVSampleBufferDisplayLayer?
+    weak var display: PictureInPictureDisplayView?
     private let frameQueue = DispatchQueue(label: "com.itoguchi.MioCam.pipFrames")
     private let frameSlot = DispatchSemaphore(value: 1)
 
@@ -111,13 +161,16 @@ private final class PictureInPictureRenderer: NSObject, RTCVideoRenderer {
             }
             DispatchQueue.main.async {
                 defer { self.frameSlot.signal() }
+                guard let display = self.display else { return }
+                display.rotation = frame.rotation
                 self.enqueue(pixels, timestamp: frame.timeStampNs)
             }
         }
     }
 
+    @MainActor
     private func enqueue(_ pixels: CVPixelBuffer, timestamp: Int64) {
-        guard let layer else { return }
+        guard let layer = display?.displayLayer else { return }
         if layer.status == .failed { layer.flush() }
         guard layer.isReadyForMoreMediaData else { return }
         var description: CMVideoFormatDescription?

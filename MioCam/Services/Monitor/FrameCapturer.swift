@@ -10,46 +10,39 @@ enum MonitorFrame {
         if let native = frame.buffer as? RTCCVPixelBuffer,
            native.cropX == 0, native.cropY == 0,
            CVPixelBufferGetWidth(native.pixelBuffer) == Int(frame.width),
-           CVPixelBufferGetHeight(native.pixelBuffer) == Int(frame.height),
-           frame.rotation == ._0 {
+           CVPixelBufferGetHeight(native.pixelBuffer) == Int(frame.height) {
             return native.pixelBuffer
         }
 
         let source = frame.buffer.toI420()
         let width = Int(source.width)
         let height = Int(source.height)
-        let sideways = frame.rotation == ._90 || frame.rotation == ._270
         var output: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
-        guard CVPixelBufferCreate(kCFAllocatorDefault, sideways ? height : width,
-                                  sideways ? width : height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+        guard CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
                                   attributes, &output) == kCVReturnSuccess, let output else { return nil }
         guard CVPixelBufferLockBaseAddress(output, []) == kCVReturnSuccess else { return nil }
         defer { CVPixelBufferUnlockBaseAddress(output, []) }
 
-        for plane in 0...1 {
-            guard let address = CVPixelBufferGetBaseAddressOfPlane(output, plane) else { return nil }
-            let target = address.assumingMemoryBound(to: UInt8.self)
-            let stride = CVPixelBufferGetBytesPerRowOfPlane(output, plane)
-            let columns = plane == 0 ? width : (width + 1) / 2
-            let rows = plane == 0 ? height : (height + 1) / 2
-            for y in 0..<rows {
-                for x in 0..<columns {
-                    let destination: (x: Int, y: Int)
-                    switch frame.rotation {
-                    case ._90: destination = (rows - 1 - y, x)
-                    case ._180: destination = (columns - 1 - x, rows - 1 - y)
-                    case ._270: destination = (y, columns - 1 - x)
-                    default: destination = (x, y)
-                    }
-                    if plane == 0 {
-                        target[destination.y * stride + destination.x] = source.dataY[y * Int(source.strideY) + x]
-                    } else {
-                        let index = destination.y * stride + destination.x * 2
-                        target[index] = source.dataU[y * Int(source.strideU) + x]
-                        target[index + 1] = source.dataV[y * Int(source.strideV) + x]
-                    }
-                }
+        guard let luma = CVPixelBufferGetBaseAddressOfPlane(output, 0),
+              let chroma = CVPixelBufferGetBaseAddressOfPlane(output, 1) else { return nil }
+        let lumaStride = CVPixelBufferGetBytesPerRowOfPlane(output, 0)
+        let chromaStride = CVPixelBufferGetBytesPerRowOfPlane(output, 1)
+        let dataY = source.dataY
+        let dataU = source.dataU
+        let dataV = source.dataV
+        let strideY = Int(source.strideY)
+        let strideU = Int(source.strideU)
+        let strideV = Int(source.strideV)
+        for row in 0..<height {
+            memcpy(luma.advanced(by: row * lumaStride), dataY.advanced(by: row * strideY), width)
+        }
+        let uv = chroma.assumingMemoryBound(to: UInt8.self)
+        for row in 0..<((height + 1) / 2) {
+            for column in 0..<((width + 1) / 2) {
+                let index = row * chromaStride + column * 2
+                uv[index] = dataU[row * strideU + column]
+                uv[index + 1] = dataV[row * strideV + column]
             }
         }
         return output
@@ -90,22 +83,23 @@ final class FrameCapturer: NSObject, RTCVideoRenderer {
         }
         track.remove(capturer)
         guard !Task.isCancelled, let frame else { return .failed }
-        let image: CIImage
+        let original: CIImage
         if let native = frame.buffer as? RTCCVPixelBuffer {
             let crop = CGRect(x: Int(native.cropX),
                               y: CVPixelBufferGetHeight(native.pixelBuffer) - Int(native.cropY) - Int(native.cropHeight),
                               width: Int(native.cropWidth), height: Int(native.cropHeight))
-            let cropped = CIImage(cvPixelBuffer: native.pixelBuffer).cropped(to: crop)
-            switch frame.rotation {
-            case ._90: image = cropped.oriented(.right)
-            case ._180: image = cropped.oriented(.down)
-            case ._270: image = cropped.oriented(.left)
-            default: image = cropped
-            }
+            original = CIImage(cvPixelBuffer: native.pixelBuffer).cropped(to: crop)
         } else if let pixels = MonitorFrame.pixels(frame) {
-            image = CIImage(cvPixelBuffer: pixels)
+            original = CIImage(cvPixelBuffer: pixels)
         } else {
             return .failed
+        }
+        let image: CIImage
+        switch frame.rotation {
+        case ._90: image = original.oriented(.right)
+        case ._180: image = original.oriented(.down)
+        case ._270: image = original.oriented(.left)
+        default: image = original
         }
         guard let cgImage = MonitorFrame.context.createCGImage(image, from: image.extent) else { return .failed }
         let photo = UIImage(cgImage: cgImage)
