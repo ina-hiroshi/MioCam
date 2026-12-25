@@ -5,7 +5,7 @@ import WebRTC
 @MainActor
 final class PictureInPictureController: NSObject, AVPictureInPictureControllerDelegate {
     private let content = AVPictureInPictureVideoCallViewController()
-    private let renderer = PictureInPictureRenderer()
+    private var renderer = PictureInPictureRenderer()
     private weak var sourceView: UIView?
     private var controller: AVPictureInPictureController?
     private var possibleObservation: NSKeyValueObservation?
@@ -89,6 +89,8 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
         guard pictureInPictureController === controller, isEnabled, !isRendering,
               let display = content.view as? PictureInPictureDisplayView else { return }
         display.displayLayer.flushAndRemoveImage()
+        // 変換中だった前回のコマが届かないよう、開始のたびに作り直す
+        renderer = PictureInPictureRenderer()
         renderer.display = display
         isRendering = true
         track?.add(renderer)
