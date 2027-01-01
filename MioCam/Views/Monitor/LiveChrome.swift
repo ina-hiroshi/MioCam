@@ -23,6 +23,7 @@ struct LiveChrome: View {
     var showsLiveControls = true
     var showsPhoto = true
     var soundEvent: CareEvent? = nil
+    var audioStatus: LiveStatusOverlay? = nil
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -70,11 +71,12 @@ struct LiveChrome: View {
         Group {
             if !showsLiveControls {
                 closeButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else if typeSize.isAccessibilitySize {
+            } else if typeSize.isAccessibilitySize || audioStatus != nil {
                 ScrollView {
                     VStack(spacing: 8) {
                         headerWithSound(sound)
-                        controlBar(vertical: true)
+                        audioStatus?.fixedSize(horizontal: false, vertical: true)
+                        controlBar(vertical: typeSize.isAccessibilitySize || isLandscape)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -232,7 +234,7 @@ struct LiveChrome: View {
         .buttonStyle(.plain)
         .padding(6)
         // iPad で間隔が開きすぎないよう、iPhone の幅を上限にする
-        .frame(maxWidth: vertical ? nil : 420, maxHeight: vertical && isLandscape ? 420 : nil)
+        .frame(maxWidth: vertical ? nil : 420, maxHeight: vertical && isLandscape && !typeSize.isAccessibilitySize ? 420 : nil)
         .modifier(LiveSurface(shape: RoundedRectangle(cornerRadius: 34)))
     }
 

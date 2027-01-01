@@ -13,6 +13,7 @@ struct VideoView: UIViewRepresentable {
     let videoTrack: RTCVideoTrack?
     var contentMode: UIView.ContentMode = .scaleAspectFill
     var refreshToken: Int = 0
+    var sizeDelegate: RTCVideoViewDelegate? = nil
     
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -22,6 +23,7 @@ struct VideoView: UIViewRepresentable {
         let videoView = RTCMTLVideoView()
         videoView.videoContentMode = contentMode
         videoView.backgroundColor = .black
+        videoView.delegate = sizeDelegate
         
         if let track = videoTrack {
             track.add(videoView)

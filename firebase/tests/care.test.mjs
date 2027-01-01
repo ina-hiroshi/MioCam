@@ -236,6 +236,11 @@ test("操作は全項目と正しい値とサーバー時刻が必要", async ()
     requestedBy: monitor,
   };
   await serverWrite(path, monitor, fields, "requestedAt");
+  for (const torch of [true, false]) {
+    await serverWrite(path, monitor, {...fields, facing: "back", torch}, "requestedAt");
+    const state = await document(path, {uid: owner});
+    assert.equal(state.fields.torch.booleanValue, torch);
+  }
   const missingTorch = {...fields};
   delete missingTorch.torch;
   for (const invalid of [

@@ -44,4 +44,8 @@ struct CameraControl: Equatable, Sendable {
     var soundscape: SoundscapeKind?
     /// 0...1
     var volume: Double = 0.5
+
+    func canToggleTorch(available: Bool?) -> Bool {
+        torch || (facing == .back && available == true)
+    }
 }

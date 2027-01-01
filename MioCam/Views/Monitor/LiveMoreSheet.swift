@@ -48,7 +48,7 @@ struct LiveMoreSheet: View {
                         })) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(String(localized: "light", table: "Live"))
-                                if camera?.heartbeatAt != nil && camera?.isTorchAvailable != true {
+                                if camera?.heartbeatAt != nil && !actual.canToggleTorch(available: camera?.isTorchAvailable) {
                                     Text(camera?.facing == .front
                                          ? String(localized: "light_back_only", table: "Live")
                                          : String(localized: "light_unavailable", table: "Live"))
@@ -58,7 +58,7 @@ struct LiveMoreSheet: View {
                             .frame(minHeight: 44)
                         }
                         .tint(Color.mioSuccess)
-                        .disabled(!canControl || camera?.isTorchAvailable != true)
+                        .disabled(!canControl || !actual.canToggleTorch(available: camera?.isTorchAvailable))
 
                         Toggle(isOn: Binding(get: { session.isAudioOnly }, set: { session.setAudioOnly($0) })) {
                             VStack(alignment: .leading, spacing: 4) {
@@ -81,19 +81,9 @@ struct LiveMoreSheet: View {
                     }
 
                     Section {
-                        Button {
-                            dismiss()
-                            DeepLinkRouter.shared.pending = .records
-                        } label: {
-                            HStack {
-                                Text(String(localized: "records", table: "Live"))
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Color.mioTextSecondary)
-                                    .accessibilityHidden(true)
-                            }
-                            .frame(minHeight: 44)
+                        NavigationLink(destination: RecordsView(viewModel: viewModel, cameraNames: Dictionary(viewModel.pairedCameras.map { link in (link.cameraId, link.resolvedCameraName(deviceName: viewModel.cameraStatuses[link.cameraId]?.deviceName)) }, uniquingKeysWith: { first, _ in first }))) {
+                            Text(String(localized: "records", table: "Live"))
+                                .frame(minHeight: 44)
                         }
                         Button {
                             showingCameraInformation = true

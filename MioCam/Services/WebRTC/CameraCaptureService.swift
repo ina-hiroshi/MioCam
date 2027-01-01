@@ -106,7 +106,7 @@ class CameraCaptureService: NSObject, @unchecked Sendable {
         sessionQueue.sync {
             let facing: CameraFacing = currentCameraPosition == .front ? .front : .back
             let device = currentCameraDevice()
-            return (facing, device?.isTorchActive == true, facing == .back && device?.isTorchAvailable == true)
+            return (facing, facing == .back && device?.torchMode == .on, facing == .back && device?.isTorchAvailable == true)
         }
     }
 

@@ -27,16 +27,7 @@ struct MioCamApp: App {
                 .environmentObject(ConsentService.shared)
                 .tint(.mioAccent)
                 .onOpenURL { url in
-                    guard url.scheme?.lowercased() == "miocam" else { return }
-                    let components = url.pathComponents
-                    switch url.host?.lowercased() {
-                    case "camera" where components.count == 2 && components[1] != "/":
-                        DeepLinkRouter.shared.pending = .camera(components[1])
-                    case "records" where components.isEmpty || components == ["/"]:
-                        DeepLinkRouter.shared.pending = .records
-                    default:
-                        break
-                    }
+                    DeepLinkRouter.shared.open(url)
                 }
         }
     }

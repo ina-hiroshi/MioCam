@@ -3,7 +3,7 @@ import SwiftUI
 import WebRTC
 
 @MainActor
-final class PictureInPictureController: NSObject, AVPictureInPictureControllerDelegate {
+final class PictureInPictureController: NSObject, AVPictureInPictureControllerDelegate, RTCVideoViewDelegate {
     private let content = AVPictureInPictureVideoCallViewController()
     private var renderer = PictureInPictureRenderer()
     private weak var sourceView: UIView?
@@ -14,6 +14,12 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
     private var isEnabled = true
     var onStateChange: ((Bool, Bool) -> Void)?
 
+    nonisolated func videoView(_ videoView: RTCVideoRenderer, didChangeVideoSize size: CGSize) {
+        Task { @MainActor [weak self] in
+            guard let self, !self.isRendering, size.width > 0, size.height > 0, self.content.preferredContentSize != size else { return }
+            self.content.preferredContentSize = size
+        }
+    }
     func attach(to view: UIView) {
         guard sourceView !== view, AVPictureInPictureController.isPictureInPictureSupported() else { return }
         sourceView = view
@@ -38,8 +44,15 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
 
     private func makeController(for view: UIView) {
         stopRendering()
-        content.preferredContentSize = CGSize(width: 640, height: 360)
         let display = PictureInPictureDisplayView()
+        display.onVideoSize = { [weak content] size in
+            if content?.preferredContentSize != size {
+                content?.preferredContentSize = size
+            }
+        }
+        if content.preferredContentSize == .zero {
+            content.preferredContentSize = CGSize(width: 360, height: 640)
+        }
         display.displayLayer.videoGravity = .resizeAspect
         display.layer.addSublayer(display.displayLayer)
         content.view = display
@@ -121,8 +134,16 @@ final class PictureInPictureController: NSObject, AVPictureInPictureControllerDe
     }
 }
 
+internal enum PiPGeometry {
+    static func size(width: Int, height: Int, rotation: RTCVideoRotation) -> CGSize {
+        let swap = rotation == ._90 || rotation == ._270
+        return CGSize(width: swap ? height : width, height: swap ? width : height)
+    }
+}
+
 private final class PictureInPictureDisplayView: UIView {
     let displayLayer = AVSampleBufferDisplayLayer()
+    var onVideoSize: ((CGSize) -> Void)?
     var rotation: RTCVideoRotation = ._0 {
         didSet {
             guard rotation != oldValue else { return }
@@ -165,6 +186,7 @@ private final class PictureInPictureRenderer: NSObject, RTCVideoRenderer {
                 defer { self.frameSlot.signal() }
                 guard let display = self.display else { return }
                 display.rotation = frame.rotation
+                display.onVideoSize?(PiPGeometry.size(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels), rotation: frame.rotation))
                 self.enqueue(pixels, timestamp: frame.timeStampNs)
             }
         }

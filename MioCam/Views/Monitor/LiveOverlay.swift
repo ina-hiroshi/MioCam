@@ -50,7 +50,8 @@ struct LiveOverlay: View {
                     ),
                     showsLiveControls: showsLiveControls,
                     showsPhoto: session.videoTrack != nil && !session.isAudioOnly,
-                    soundEvent: showsLiveControls && !session.isAudioOnly ? soundEvent : nil
+                    soundEvent: showsLiveControls && !session.isAudioOnly ? soundEvent : nil,
+                    audioStatus: session.isAudioOnly && showsLiveControls ? LiveStatusOverlay(session: session, soundEvent: soundEvent, isLandscape: isLandscape) : nil
                 )
             }
             if !controlsVisible && showsLiveControls && !session.isAudioOnly {
@@ -69,9 +70,11 @@ struct LiveOverlay: View {
                 .environment(\.colorScheme, .dark)
                 .allowsHitTesting(false)
             }
-            LiveStatusOverlay(session: session, soundEvent: session.isAudioOnly && showsLiveControls ? soundEvent : nil,
-                              isLandscape: isLandscape)
-                .padding(.top, showsLiveControls ? 0 : 44)
+            if !(controlsVisible && session.isAudioOnly && showsLiveControls) {
+                LiveStatusOverlay(session: session, soundEvent: session.isAudioOnly && showsLiveControls ? soundEvent : nil,
+                                  isLandscape: isLandscape)
+                    .padding(.top, showsLiveControls ? 0 : 44)
+            }
             if showingSavedPhoto {
                 Text(String(localized: "photo_saved", table: "Live"))
                     .font(.body)

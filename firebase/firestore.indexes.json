@@ -1,5 +1,6 @@
 {
   "indexes": [
+    {"collectionGroup":"sessions","queryScope":"COLLECTION_GROUP","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
     {
       "collectionGroup": "sessions",
       "queryScope": "COLLECTION",
@@ -42,6 +43,7 @@
     }
   ],
   "fieldOverrides": [
+    {"collectionGroup":"sessions","fieldPath":"status","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"DESCENDING","queryScope":"COLLECTION"},{"arrayConfig":"CONTAINS","queryScope":"COLLECTION"},{"order":"ASCENDING","queryScope":"COLLECTION_GROUP"}]},
     {
       "collectionGroup": "devices",
       "fieldPath": "token",

@@ -249,6 +249,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.itoguchi.MioCamTests
         SWIFT_VERSION: 5.9
         IPHONEOS_DEPLOYMENT_TARGET: 16.0
+        GENERATE_INFOPLIST_FILE: YES
 
   MioCamWatch:
     type: application

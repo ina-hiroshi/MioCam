@@ -4,6 +4,18 @@ import XCTest
 @testable import MioCam
 
 final class MonitorFrameTests: XCTestCase {
+    func testPiPAspectRatio() {
+        // ._90 と ._270 は縦向き (幅360, 高さ640)
+        XCTAssertEqual(PiPGeometry.size(width: 640, height: 360, rotation: ._90), CGSize(width: 360, height: 640))
+        XCTAssertEqual(PiPGeometry.size(width: 640, height: 360, rotation: ._270), CGSize(width: 360, height: 640))
+
+        // ._0 と ._180 は横向き (元の幅高さ)
+        XCTAssertEqual(PiPGeometry.size(width: 640, height: 360, rotation: ._0), CGSize(width: 640, height: 360))
+        XCTAssertEqual(PiPGeometry.size(width: 640, height: 360, rotation: ._180), CGSize(width: 640, height: 360))
+
+        // 縦入力 (360x640) の場合、._0 も縦であることを確認
+        XCTAssertEqual(PiPGeometry.size(width: 360, height: 640, rotation: ._0), CGSize(width: 360, height: 640))
+    }
     func testNativeBufferIsReusedAt90Degrees() throws {
         var pixels: CVPixelBuffer?
         XCTAssertEqual(CVPixelBufferCreate(nil, 4, 2, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,

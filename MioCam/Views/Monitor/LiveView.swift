@@ -47,6 +47,7 @@ struct LiveView: View {
         let videoTrack: RTCVideoTrack?
         let zoomScale: CGFloat
         let refreshToken: Int
+        let sizeDelegate: PictureInPictureController
         
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.videoTrack === rhs.videoTrack && lhs.zoomScale == rhs.zoomScale && lhs.refreshToken == rhs.refreshToken
@@ -54,7 +55,7 @@ struct LiveView: View {
         
         var body: some View {
             if let track = videoTrack {
-                VideoView(videoTrack: track, contentMode: .scaleAspectFit, refreshToken: refreshToken)
+                VideoView(videoTrack: track, contentMode: .scaleAspectFit, refreshToken: refreshToken, sizeDelegate: sizeDelegate)
                     .scaleEffect(zoomScale)
                     .ignoresSafeArea()
             }
@@ -130,7 +131,7 @@ struct LiveView: View {
         ZStack {
             Color.black
             EquatableView(content: VideoPlayerView(videoTrack: session.videoTrack, zoomScale: zoomScale,
-                                                   refreshToken: session.videoRefreshID))
+                                                   refreshToken: session.videoRefreshID, sizeDelegate: session.pictureInPicture))
                 .allowsHitTesting(false)
         }
         .ignoresSafeArea()
