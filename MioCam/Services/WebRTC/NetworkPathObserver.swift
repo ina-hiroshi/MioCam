@@ -5,10 +5,35 @@
 
 import Network
 
+/// 接続の種類が変わったか、切れた通信が戻ったかを判定する
+struct NetworkPathChangeDetector {
+    private var previousInterfaces: Set<NWInterface.InterfaceType>?
+    private var wasDisconnected: Bool = false
+
+    mutating func update(isSatisfied: Bool, interfaces: Set<NWInterface.InterfaceType>) -> Bool {
+        if !isSatisfied {
+            if previousInterfaces != nil {
+                wasDisconnected = true
+            }
+            return false
+        }
+
+        if wasDisconnected {
+            wasDisconnected = false
+            previousInterfaces = interfaces
+            return true
+        }
+
+        defer { previousInterfaces = interfaces }
+        guard let previousInterfaces else { return false }
+        return previousInterfaces != interfaces
+    }
+}
+
 final class NetworkPathObserver {
     private let onChange: () -> Void
     private var monitor: NWPathMonitor?
-    private var previousInterfaces: Set<NWInterface.InterfaceType>?
+    private var detector = NetworkPathChangeDetector()
 
     init(onChange: @escaping () -> Void) {
         self.onChange = onChange
@@ -19,11 +44,9 @@ final class NetworkPathObserver {
         let monitor = NWPathMonitor()
         self.monitor = monitor
         monitor.pathUpdateHandler = { [weak self, weak monitor] path in
-            guard let self, let monitor, self.monitor === monitor, path.status == .satisfied else { return }
+            guard let self, let monitor, self.monitor === monitor else { return }
             let interfaces = Set(path.availableInterfaces.map(\.type).filter { path.usesInterfaceType($0) })
-            let previous = self.previousInterfaces
-            self.previousInterfaces = interfaces
-            if let previous, previous != interfaces {
+            if self.detector.update(isSatisfied: path.status == .satisfied, interfaces: interfaces) {
                 self.onChange()
             }
         }
@@ -33,6 +56,6 @@ final class NetworkPathObserver {
     func stop() {
         monitor?.cancel()
         monitor = nil
-        previousInterfaces = nil
+        detector = NetworkPathChangeDetector()
     }
 }

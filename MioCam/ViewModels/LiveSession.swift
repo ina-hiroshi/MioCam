@@ -84,6 +84,28 @@ final class LiveSession: ObservableObject {
         if online == false && hasEverConnected {
             offlineMessage = String(localized: "camera_went_offline")
         }
+        guard online == true, !hasCleanedUp, let sessionId else { return }
+        let action = LiveRecoveryPolicy.action(
+            isOnline: true,
+            isConnected: webRTCService.connectionState(for: sessionId) == .connected,
+            isReconnectScheduled: reconnectTask != nil,
+            hasOfflineMessage: offlineMessage != nil,
+            hasStoppedRetrying: errorMessage != nil && !isConnecting && iceRestartTimeoutTask == nil
+        )
+        switch action {
+        case .none:
+            break
+        case .clearOfflineMessage:
+            offlineMessage = nil
+        case .reconnect:
+            let hasReturned = offlineMessage != nil
+            offlineMessage = nil
+            if hasReturned {
+                reconnectAttempt = 0
+            }
+            // カメラは起動時に古いセッションを消すため、片付けが済むのを待つ
+            scheduleFullReconnect(delay: hasReturned ? 3 : 0)
+        }
     }
 
     func refreshVideo() {
@@ -323,9 +345,11 @@ final class LiveSession: ObservableObject {
             guard camera.isOnline else {
                 errorMessage = String(localized: "camera_offline")
                 isConnecting = false
+                isReconnecting = false
                 offlineMessage = String(localized: "camera_offline")
                 return
             }
+            offlineMessage = nil
             
             connectionCamera = camera
             

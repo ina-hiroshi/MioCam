@@ -30,6 +30,7 @@ struct LiveStatusOverlay: View {
         VStack(spacing: 12) {
             if let message = session.offlineMessage {
                 Label(message, systemImage: "exclamationmark.circle")
+                retryButton
             } else if let message = session.errorMessage {
                 Label(message, systemImage: "exclamationmark.circle")
                 retryButton

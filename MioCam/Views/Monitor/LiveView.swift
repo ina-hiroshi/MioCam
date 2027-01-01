@@ -98,6 +98,10 @@ struct LiveView: View {
         .onChange(of: viewModel.cameraStatuses[cameraLink.cameraId]?.isOnline) { newValue in
             session.cameraOnlineChanged(newValue)
         }
+        // カメラの生存通知が届いたら、止まった再接続を1回やり直す
+        .onChange(of: viewModel.cameraStatuses[cameraLink.cameraId]?.lastSeenAt) { _ in
+            session.cameraOnlineChanged(viewModel.cameraStatuses[cameraLink.cameraId]?.isOnline)
+        }
         .onChange(of: keepsOverlayVisible) { required in
             if required {
                 hideOverlayTask?.cancel()

@@ -12,6 +12,7 @@ admin.initializeApp();
 export {issueWidgetToken, revokeWidgetToken, widgetSnapshot,
   detectOfflineCameras, onCareEventCreated, onCareCameraUpdated,
   onDeviceWritten} from "./care";
+export {onSessionDeleted} from "./session-cleanup";
 
 const db = admin.firestore();
 const ONE_HOUR_MS = 60 * 60 * 1000;
